@@ -492,7 +492,7 @@ function hud(){const i=clamp(Math.round(dist/STEP),0,N-1),k=RK[i];
  const nx=STOPS.find(s=>s.d>dist+.05);
  if(dist>=TOTAL-.05){$('#kind').textContent='Arrived';$('#place').textContent='Emeryville';$('#nLab').textContent='Then';$('#nName').textContent='San Francisco';$('#nDist').textContent='by bus'}
  else{const at0=STOPS.find(s=>Math.abs(s.d-dist)<.06);$('#kind').textContent=at0?'At the station':KLAB[k];$('#place').textContent=at0?at0.n:ZN[RN[i]];$('#nLab').textContent='Next stop';$('#nName').textContent=nx?nx.n:'';$('#nDist').textContent=nx?Math.max(1,Math.round((nx.d-dist)*.6214))+' mi':''}
- liveTag();if(!scrubbing){const v=Math.round(dist/TOTAL*1000);scrub.value=v}scrub.style.setProperty('--p',(dist/TOTAL*100)+'%')}
+ if(liveMode&&live&&live.hold)$('#kind').textContent='Stopped · holding';liveTag();if(!scrubbing){const v=Math.round(dist/TOTAL*1000);scrub.value=v}scrub.style.setProperty('--p',(dist/TOTAL*100)+'%')}
 const scrub=$('#scrub');
 const PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg>';
 function setPlay(){$('#play').innerHTML=playing?PAUSE:PLAY;$('#play').setAttribute('aria-label',playing?'Pause':'Play')}
@@ -532,6 +532,7 @@ function snap(lat,lon){const p=P(lat,lon);let bi=0,bd=1e18;for(let i=0;i<N;i++){
 function liveTag(){const el=$('#liveTag');if(!live){el.textContent='Simulated ride';return}
  const mins=Math.max(0,Math.round((Date.now()-live.t)/60000)),ago=mins<1?'just now':mins<60?mins+' min ago':mins<1440?Math.round(mins/60)+' hr ago':Math.round(mins/1440)+' d ago';
  const tm=new Date(live.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ if(live.hold){el.textContent=(liveMode?'':'Simulating · ')+(live.note||'Delayed')+' · holding since '+tm+' ('+ago+')';return}
  const est=liveMode&&live.off<=5&&mins>=2&&dist>live.d+.05;el.textContent=(liveMode?(est?'Live estimate · last ping ':'Live · pinged '):'Simulating · last ping ')+tm+' ('+ago+')'+(liveOff>8?' · '+Math.round(liveOff*.6214)+' mi from the line':'')}
 function setLiveMode(v){liveMode=!!(v&&live);$('#liveBtn').classList.toggle('on',liveMode);$('#liveBtn').setAttribute('aria-pressed',liveMode);
  if(liveMode){dist=drDist();playing=false;setPlay();setFollow(true);hud()}liveTag()}
@@ -539,7 +540,7 @@ $('#liveBtn').onclick=()=>setLiveMode(!liveMode);
 let liveFirst=true;
 function applyLive(d){if(!d)return;const lat=+d.lat,lon=+d.lon,t=+d.t;if(!isFinite(lat)||!isFinite(lon))return;
  const trail=Array.isArray(d.trail)?d.trail.filter(q=>Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1])).slice(-300).map(q=>[+q[0],+q[1]]):[];
- const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};const sn0=snap(lat,lon);liveOff=sn0.off;live.d=sn0.d;live.off=sn0.off;live.tp=ptMin(live.t);live.late=Math.max(0,live.tp-schedAt(live.d));$('#liveBtn').hidden=false;
+ const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};const sn0=snap(lat,lon);liveOff=sn0.off;live.d=sn0.d;live.off=sn0.off;live.hold=d.hold===true;live.note=typeof d.note==='string'?d.note.slice(0,60):'';live.tp=ptMin(live.t);live.late=Math.max(0,live.tp-schedAt(live.d));$('#liveBtn').hidden=false;
  if(liveFirst||liveMode||prevT!==live.t)setLiveMode(true);liveFirst=false;liveTag()}
 // On GitHub Pages: poll live.json through the GitHub API (no CDN cache), falling back to the site copy.
 const LIVE_URLS=['https://api.github.com/repos/sol-et-stellae/coast-starlight/contents/live.json?ref=main','live.json'];
@@ -561,7 +562,7 @@ function schedAt(d){if(d<=SD[0][0])return SD[0][1];for(let i=0;i<SD.length-1;i++
 function distAtSched(m){if(m<=SD[0][1])return SD[0][0];for(let i=0;i<SD.length-1;i++)if(m<=SD[i+1][1]){const a=SD[i],b=SD[i+1];return b[1]===a[1]?b[0]:a[0]+(b[0]-a[0])*(m-a[1])/(b[1]-a[1])}return TOTAL}
 const PTF=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'});
 function ptMin(ms){let h=0,m=0,s=0;for(const q of PTF.formatToParts(new Date(ms))){if(q.type==='hour')h=(+q.value)%24;else if(q.type==='minute')m=+q.value;else if(q.type==='second')s=+q.value}return h*60+m+s/60}
-function drDist(){if(!live)return dist;if(live.off>5)return live.d;const el=(Date.now()-live.t)/60000;if(el<=0)return live.d;return clamp(distAtSched(live.tp+Math.min(el,720)-live.late),live.d,TOTAL)}
+function drDist(){if(!live)return dist;if(live.off>5||live.hold)return live.d;const el=(Date.now()-live.t)/60000;if(el<=0)return live.d;return clamp(distAtSched(live.tp+Math.min(el,720)-live.late),live.d,TOTAL)}
 let ptCache=0,ptAt=-1;function ptNow(){const n=Date.now();if(n-ptAt>5000){ptCache=ptMin(n);ptAt=n}return ptCache+(n-ptAt)/60000}
 
 /* ---------- seat view (first person) ---------- */
