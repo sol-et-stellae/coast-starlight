@@ -156,7 +156,7 @@ const SFSTOP={n:'San Francisco',c:'bus',lat:37.7895,lon:-122.3965,b:'Reached by 
 const RANGES=[
  [[[34.05,-119],[34.08,-118.75],[34.1,-118.5],[34.12,-118.3]],10,.62],
  [[[34.36,-118.5],[34.3,-118.1],[34.3,-117.8]],24,1.1],
- [[[34.33,-118.7],[34.4,-119],[34.5,-119.25]],14,.8],
+ [[[34.33,-118.7],[34.4,-119],[34.46,-119.15],[34.5,-119.3],[34.49,-119.45]],15,1.05],
  [[[34.43,-119.3],[34.47,-119.55],[34.5,-119.85],[34.52,-120.2],[34.5,-120.45]],11,.85],
  [[[34.62,-119.1],[34.75,-119.4],[34.8,-119.8],[35.05,-120.1],[35.3,-120.35]],30,.95],
  [[[34.85,-118.9],[35.05,-118.55],[35.2,-118.3]],18,.95],
@@ -172,6 +172,7 @@ const RANGES=[
  [[[34.15,-118.95],[34.2,-118.8]],6,.4]];
 const PLAINS=[
  [[34.27,-119.2],[34.245,-119],[34.17,-119],[34.1,-119.12],[34.16,-119.215]],
+ [[34.305,-119.02],[34.3,-118.86],[34.255,-118.86],[34.245,-119.02]],
  [[34.665,-120.56],[34.67,-120.4],[34.6,-120.4],[34.6,-120.56]],
  [[35.02,-120.62],[35,-120.3],[34.88,-120.35],[34.9,-120.6]],
  [[36.78,-121.84],[36.68,-121.77],[36.55,-121.61],[36.42,-121.45],[36.3,-121.33],[36.18,-121.23],[36.05,-121.05],[35.92,-120.93],[35.95,-120.8],[36.12,-121],[36.25,-121.1],[36.38,-121.23],[36.5,-121.35],[36.62,-121.47],[36.72,-121.53],[36.85,-121.66]],
@@ -643,19 +644,19 @@ function drawOutside(tp,SK,tun){
    if(px<0||py<0||px>=WKM||py>=HKM){if(px<0||py>=HKM){h=0;r=40;gg=112;b=170}else{h=hTs+30;r=200;gg=172;b=104}}
    else{const t=ti(px,py),c=D<.03?CLS[t]:CLS0[t];
     if(c!==1){h=0;const dl=DL[t]/12;if(dl<.04+.018*Math.sin(time*1.3+D*40)){r=236;gg=246;b=243}else if(dl<.35){r=88;gg=190;b=200}else if(dl<2){r=58;gg=150;b=196}else{r=40;gg=112;b=170}if(c===2){r*=.88;gg*=.95}}
-    else{const g0=gi(px,py);h=bil(ELEV,px,py)*900;urb=BIO[g0]===8;const lat=LAT0-py/KY,lon=LON0+px/KX;if(lat<34.1&&lon>-120.5&&lon<-119.3)h=120+vn(px/2.5,py/2.5)*620;
+    else{const g0=gi(px,py);h=bil(ELEV,px,py)*1300;urb=BIO[g0]===8;const lat=LAT0-py/KY,lon=LON0+px/KX;if(lat<34.1&&lon>-120.5&&lon<-119.3)h=120+vn(px/2.5,py/2.5)*620;else if(h>260)h+=(vn(px*.9+7,py*.9)-.5)*h*.55+(vn(px*2.7,py*2.7)-.5)*h*.2;
      const o=t*4;r=TEXD[o];gg=TEXD[o+1];b=TEXD[o+2];if(D<.0065){r=141;gg=132;b=118}else if(CLS[t]===1&&(DO[t]/12<.06||CLS0[t]!==1)){r=232;gg=214;b=166}
      if(D<2.2)h=hTs+(h-hTs)*clamp((D-.12)/2.08,0,1)}}
    const c=toCam(ax*D*1000,ay*D*1000,h-hTs-2.6);if(c[2]<NEAR){OCC[ci*NDS+k]=yb;continue}
    const sy=cyp-Fp*c[1]/c[2];
-   if(sy<yb){const z=1-Math.exp(-D/16);sg.fillStyle=`rgb(${(r*lit+(hr[0]-r*lit)*z)|0},${(gg*lit+(hr[1]-gg*lit)*z)|0},${(b*lit+(hr[2]-b*lit)*z)|0})`;sg.fillRect(sx0,sy,OSTEP,yb-sy+1);
+   if(sy<yb){const z=1-Math.exp(-D/30);sg.fillStyle=`rgb(${(r*lit+(hr[0]-r*lit)*z)|0},${(gg*lit+(hr[1]-gg*lit)*z)|0},${(b*lit+(hr[2]-b*lit)*z)|0})`;sg.fillRect(sx0,sy,OSTEP,yb-sy+1);
     if(urb&&lit<.55&&h2(px*800|0,py*800|0)<.35){sg.fillStyle='#ffd47a';sg.fillRect(sx0+1,sy+1,1.5,1.5)}yb=sy}
    OCC[ci*NDS+k]=yb}}
 }
 function occAt(sx,Dkm){const ci=clamp((sx/OSTEP)|0,0,(OCC.length/NDS|0)-1);let k=0;while(k<NDS-1&&DS[k+1]<Dkm)k++;return OCC[ci*NDS+k]}
 
 /* scenery spawned along the track, deterministic per 8 m step */
-function pickObj(px,py,r){if(px<0||py<0||px>=WKM||py>=HKM)return null;const t=ti(px,py);if(CLS0[t]!==1)return CLS[t]===1?{t:'dune',h:1.6}:null;
+function pickObj(px,py,r,s){if(px<0||py<0||px>=WKM||py>=HKM)return null;const t=ti(px,py);if(CLS0[t]!==1)return CLS[t]===1?{t:'dune',h:1.6}:null;
  const g0=gi(px,py),b=BIO[g0],e=ELEV[g0],doc=DO[t]/12,lat=LAT0-py/KY;
  if(doc<.1)return lat<35.3?(r<.55?{t:'palm',h:9+r*12}:{t:'dune',h:2}):{t:'cypress',h:7+r*6};
  switch(b){
@@ -664,7 +665,7 @@ function pickObj(px,py,r){if(px<0||py<0||px>=WKM||py>=HKM)return null;const t=ti
   case 2:return r<.55?{t:'oak',h:6+r*6}:r<.8?{t:'bush',h:1.2+r}:r<.86?{t:'cow',h:1.4}:{t:'rock',h:1.2+r*2};
   case 3:return e>1?{t:'pine',h:12+r*10}:r<.45?{t:'bush',h:1.4+r}:r<.75?{t:'oak',h:5+r*5}:{t:'rock',h:2+r*4};
   case 4:return{t:'pine',h:20+r*25};
-  case 5:return r<.25?{t:'hay',h:1.3}:r<.33?{t:'barn',h:7,w:14,d:10}:r<.48?{t:'euc',h:18+r*10}:null;
+  case 5:if(oxn(px,py))return oxKind(s)==='citrus'?(r<.16?{t:'fan',h:10.5}:r<.2?{t:'euc',h:20+r*10}:null):null;return r<.25?{t:'hay',h:1.3}:r<.33?{t:'barn',h:7,w:14,d:10}:r<.48?{t:'euc',h:18+r*10}:null;
   case 6:return r<.15?{t:'barn',h:6,w:12,d:9}:null;
   case 7:return{t:'josh',h:4+r*3}}
  return{t:'oak',h:6}}
@@ -675,13 +676,34 @@ function genStep(i){const s=i*STEPM;if(s>TOTAL||s<0)return;const tp=at(s),nx=-Ma
  const B=[[7,30,.5],[30,90,.38],[90,260,.32],[260,700,.24]];
  for(let bi=0;bi<B.length;bi++)for(const side of [-1,1]){const r=h2(i*4+bi,side>0?11:23);if(r>B[bi][2])continue;
   const y=side*(B[bi][0]+(B[bi][1]-B[bi][0])*h2(i,bi*7+side+50));if(nearSt&&side>0&&y<40)continue;
-  const px=tp.x+nx*y/1000,py=tp.y+ny*y/1000,o=pickObj(px,py,h2(i*3+bi,side+91));if(!o)continue;
-  const g0=gi(px,py);o.s=s;o.y=y;o.hm=ELEV[g0]*900;o.v=h2(i,bi+side*3);objs.push(o)}}
+  const px=tp.x+nx*y/1000,py=tp.y+ny*y/1000,o=pickObj(px,py,h2(i*3+bi,side+91),s);if(!o)continue;
+  const g0=gi(px,py);o.s=s;o.y=y;o.hm=ELEV[g0]*1300;o.v=h2(i,bi+side*3);objs.push(o)}}
 function spawn(){const ahead=Math.min(TOTAL,dist+.75),behind=dist-.08;
  if(spawnS<0||spawnS>ahead+.5||spawnS<behind-1){objs.length=0;spawnS=Math.max(0,Math.floor(behind/STEPM))*STEPM}
  let k=0;for(let i=0;i<objs.length;i++)if(objs[i].s>behind)objs[k++]=objs[i];objs.length=k;
  let n=0;while(spawnS<ahead&&n<200){genStep(Math.round(spawnS/STEPM));spawnS+=STEPM;n++}}
 
+/* Oxnard Plain: hoop-tunnel strawberries and lemon orchards with frost fans */
+const oxn=(px,py)=>{const lat=LAT0-py/KY,lon=LON0+px/KX;return lat>34.1&&lat<34.33&&lon>-119.26&&lon<-118.8};
+const oxKind=s=>h2(Math.floor(s/.45)*7+3,11)<.55?'hoop':'citrus';
+function drawOxnard(side){const zG=-2.6,spc=.0026,list=[];
+ for(let q=Math.ceil((dist-.03)/spc);q<=Math.floor((dist+.25)/spc);q++){if(oxKind(q*spc)!=='hoop')continue;list.push((q*spc-dist)*1000)}
+ if(list.length){const fq=projPoly([[-30,side*7.4,zG],[260,side*7.4,zG],[260,side*7.4,zG+1.7],[-30,side*7.4,zG+1.7]]);
+  list.sort((a,b)=>Math.abs(b+1.15)-Math.abs(a+1.15));
+  const w=2.3,hg=1.9,y0=side*8.2,y1=side*190,lit=cs([238,240,236]),shd=cs([196,200,198]),end=cs([246,246,242]);
+  for(const x0 of list){const xm=x0+w/2,A=[[x0,y0,zG],[x0,y1,zG],[xm,y1,zG+hg],[xm,y0,zG+hg]],B=[[x0+w,y0,zG],[x0+w,y1,zG],[xm,y1,zG+hg],[xm,y0,zG+hg]];
+   const order=xm>EYE.x?[[B,lit],[A,shd]]:[[A,shd],[B,lit]];for(const [p,c] of order){const q=projPoly(p);if(q){pathS(q.s);sg.fillStyle=c;sg.fill()}}
+   const arc=[];for(let k=0;k<=10;k++){const a=Math.PI*k/10;arc.push([xm-Math.cos(a)*w/2,y0,zG+Math.sin(a)*hg])}const q=projPoly(arc);if(q){pathS(q.s);sg.fillStyle=end;sg.fill();sg.strokeStyle=cs([170,172,168]);sg.lineWidth=1;sg.stroke()}}
+  if(fq){pathS(fq.s);sg.fillStyle='rgba(28,26,24,.55)';sg.fill()}}
+ // lemon orchards: hedge rows parallel to the track
+ const b0=Math.floor((dist-.05)/.45),b1=Math.floor((dist+.35)/.45);
+ for(let b=b0;b<=b1;b++){if(oxKind(b*.45+.01)!=='citrus')continue;const xs=(Math.max(b*.45,dist-.05)-dist)*1000,xe=(Math.min((b+1)*.45,dist+.35)-dist)*1000;if(xe<=xs)continue;
+  for(let k=11;k>=0;k--){const yn=side*(9+k*6.2),yf=yn+side*3.6,ht=3.3;
+   const top=projPoly([[xs,yn,zG+ht],[xe,yn,zG+ht],[xe,yf,zG+ht],[xs,yf,zG+ht]]);if(top){pathS(top.s);sg.fillStyle=cs([118,150,62]);sg.fill()}
+   const face=projPoly([[xs,yn,zG],[xe,yn,zG],[xe,yn,zG+ht],[xs,yn,zG+ht]]);if(face){pathS(face.s);sg.fillStyle=cs(k%2?[70,104,44]:[78,112,48]);sg.fill()}
+   if(k<5){sg.fillStyle=cs(k%2?[74,108,46]:[84,118,52]);const m0=Math.ceil((dist*1000+xs)/1.3),m1=Math.floor((dist*1000+xe)/1.3);for(let m=m0;m<=m1;m++){const B=scr(m*1.3-dist*1000,yn,zG+ht-.15);if(!B||B[3]>220)continue;const r=B[2]*(.75+h2(m,k)*.35);sg.beginPath();sg.ellipse(B[0],B[1],r,r*.55,0,Math.PI,TAU);sg.fill()}}
+   if(k<3){sg.fillStyle=cs([238,206,72]);const m0=Math.ceil((dist*1000+xs)/1.7),m1=Math.floor((dist*1000+xe)/1.7);for(let m=m0;m<=m1;m++){if(h2(m,k+side*5)>.45)continue;const B=scr(m*1.7-dist*1000,yn-side*.05,zG+.6+h2(m,k)*1.8);if(B&&B[3]<160){const r=Math.max(1,B[2]*.06);sg.fillRect(B[0]-r,B[1]-r,r*2,r*2)}}}}}
+}
 function drawBox(x0,x1,y0,y1,z0,z1,c,roof,win){const ym=(y0+y1)/2,F=[];
  F.push([[[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]],[-1,0,0],c.e]);F.push([[[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],[1,0,0],c.e]);
  F.push([[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[0,-1,0],c.s]);F.push([[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],[0,1,0],c.s]);
@@ -707,6 +729,8 @@ function drawObj(o,x,y,z){const B=scr(x,y,z);if(!B)return;const s=B[2],bx=B[0],b
    for(const dx of [-.7,-.4,.4,.7]){sg.beginPath();sg.moveTo(bx+dx*s,by-s*.7);sg.lineTo(bx+dx*s,by);sg.stroke()}if(o.v<.5){sg.fillStyle=cs([40,36,34]);sg.beginPath();sg.ellipse(bx-s*.3,by-s*1.05,s*.3,s*.2,0,0,TAU);sg.fill()}break}
   case 'hay':{sg.fillStyle=cs([214,182,96]);sg.beginPath();sg.ellipse(bx,by-s*.65,s*.8,s*.65,0,0,TAU);sg.fill();sg.strokeStyle=cs([170,140,70]);sg.lineWidth=1;sg.beginPath();sg.ellipse(bx,by-s*.65,s*.45,s*.38,0,0,TAU);sg.stroke();break}
   case 'josh':{sg.strokeStyle=cs([120,104,74]);sg.lineWidth=Math.max(1,s*.4);sg.beginPath();sg.moveTo(bx,by);sg.lineTo(bx,by-s*h*.6);sg.lineTo(bx-s*1.2,by-s*h*.85);sg.moveTo(bx,by-s*h*.6);sg.lineTo(bx+s*1,by-s*h);sg.stroke();break}
+  case 'fan':{const T=scr(x,y,z+h);if(!T)return;sg.strokeStyle=cs([200,202,204]);sg.lineWidth=Math.max(1,s*.22);sg.beginPath();sg.moveTo(bx,by);sg.lineTo(T[0],T[1]);sg.stroke();
+   const a=time*7+o.v*9,L=s*2.6;sg.strokeStyle=cs([226,228,230]);sg.lineWidth=Math.max(1,s*.32);sg.beginPath();sg.moveTo(T[0]-Math.cos(a)*L,T[1]-Math.sin(a)*L*.35);sg.lineTo(T[0]+Math.cos(a)*L,T[1]+Math.sin(a)*L*.35);sg.stroke();sg.fillStyle=cs([120,122,126]);sg.fillRect(T[0]-s*.3,T[1]-s*.3,s*.6,s*.6);break}
   case 'pole':{const T=scr(x,y,z+h);if(!T)return;sg.strokeStyle=cs([96,80,64]);sg.lineWidth=Math.max(1,s*.28);sg.beginPath();sg.moveTo(bx,by);sg.lineTo(T[0],T[1]);sg.stroke();sg.lineWidth=Math.max(1,s*.2);sg.beginPath();sg.moveTo(T[0]-s*1.1,T[1]+s*.6);sg.lineTo(T[0]+s*1.1,T[1]+s*.6);sg.stroke();break}
   case 'bldg':{const w=o.w/2,d=o.d/2,pal=[[226,214,190],[236,224,206],[200,196,188],[214,196,176],[188,198,206]],col=pal[(o.v*5)|0],tile=o.h<10&&o.v<.6;
    drawBox(x-d,x+d,y-w,y+w,z,z+o.h,{e:col.map(v=>v*.86),s:col,r:tile?[184,92,62]:[150,148,144]},tile?2.2:0,true);break}
@@ -733,20 +757,20 @@ function renderSeat(dt){
  if(!dragging){if(yawTo!==null){yaw+=(yawTo-yaw)*Math.min(1,dt*5);if(Math.abs(yawTo-yaw)<.003)yawTo=null}else{yaw=clamp(yaw+yawV,-2.5,2.5);pitch=clamp(pitch+pitchV,-.75,.55)}yawV*=.9;pitchV*=.9}
  pitchD=pitch-1.05*k;eZ=1.22+.85*k;
  Fp=Math.max(Wd*.5,Hd*.36);cxp=Wd/2;cyp=Hd*.46;cY=Math.cos(yaw);sY=Math.sin(yaw);cP=Math.cos(pitchD);sP=Math.sin(pitchD);
- const tp=at(dist),t0=ti(tp.x,tp.y);let hT=ELEV[gi(tp.x,tp.y)]*900;const doc=DO[t0]/12;if(doc<1.5)hT=Math.min(hT,6+doc*25);hTs=hTs<0?hT:hTs+(hT-hTs)*Math.min(1,dt*.8);
+ const tp=at(dist),t0=ti(tp.x,tp.y);let hT=ELEV[gi(tp.x,tp.y)]*1300;const doc=DO[t0]/12;if(doc<1.5)hT=Math.min(hT,6+doc*25);hTs=hTs<0?hT:hTs+(hT-hTs)*Math.min(1,dt*.8);
  skyNow=skyAt(liveMode&&live?ptNow():schedAt(dist));const tun=TUNS.some(t=>dist>=t[0]&&dist<=t[1]);LIT=tun?1:skyNow.lit;
  drawOutside(tp,skyNow,tun);
  if(tun){LIT=1;for(let q=Math.ceil((dist-.01)/.03);q<=Math.floor((dist+.3)/.03);q++){for(const yy of [-2.4,2.4]){const B=scr((q*.03-dist)*1000,yy,.3);if(!B)continue;const r=Math.max(1.5,B[2]*.25);sg.fillStyle='rgba(255,210,120,.95)';sg.beginPath();sg.arc(B[0],B[1],r,0,TAU);sg.fill()}}}
  else{
   // crop rows that sweep past (plains and vineyards)
   const idx=clamp(Math.round(dist/STEP),0,N-1),zone=ZN[RN[idx]]||'';
-  for(const side of [-1,1]){const lx=tp.x-Math.sin(tp.h)*side*.04,ly=tp.y+Math.cos(tp.h)*side*.04;if(CLS[ti(lx,ly)]!==1)continue;const bb=BIO[gi(lx,ly)];if(bb!==5&&bb!==6)continue;
+  for(const side of [-1,1]){const lx=tp.x-Math.sin(tp.h)*side*.04,ly=tp.y+Math.cos(tp.h)*side*.04;if(CLS[ti(lx,ly)]!==1)continue;const bb=BIO[gi(lx,ly)];if(bb!==5&&bb!==6)continue;if(bb===5&&oxn(lx,ly)){drawOxnard(side);continue}
    const spc=bb===6?.0026:.0017,col=bb===6?[150,118,58]:/Oxnard/.test(zone)?[226,228,222]:/Salinas|Pajaro/.test(zone)?[78,140,58]:[96,132,66];sg.fillStyle=cs(col);
    for(let q=Math.ceil((dist-.02)/spc);q<=Math.floor((dist+.12)/spc);q++){const x=(q*spc-dist)*1000,pq=projPoly([[x,side*6,-2.6],[x+.6,side*6,-2.6],[x+.6,side*170,-2.6],[x,side*170,-2.6]]);if(pq){pathS(pq.s);sg.fill()}}}
   // objects
   spawn();const list=[];
   for(const o of objs){const x=(o.s-dist)*1000,D=Math.hypot(x,o.y)/1000,hm=o.hm===undefined?hTs:o.hm,h=D<2.2?hTs+(hm-hTs)*clamp((D-.12)/2.08,0,1):hm;const c=toCam(x,o.y,0);if(c[2]<NEAR-1)continue;list.push([c[2],o,x,o.y,h-hTs-2.6,0])}
-  for(const o of LM){const c=worldToCar(tp,o.x,o.y),D=Math.hypot(c[0],c[1])/1000;if(D>40||D<.05)continue;const t=ti(o.x,o.y),hm=CLS[t]===1?ELEV[gi(o.x,o.y)]*900:0;const cc=toCam(c[0],c[1],0);if(cc[2]<1)continue;list.push([cc[2],o,c[0],c[1],hm-hTs-2.6,D])}
+  for(const o of LM){const c=worldToCar(tp,o.x,o.y),D=Math.hypot(c[0],c[1])/1000;if(D>40||D<.05)continue;const t=ti(o.x,o.y),hm=CLS[t]===1?ELEV[gi(o.x,o.y)]*1300:0;const cc=toCam(c[0],c[1],0);if(cc[2]<1)continue;list.push([cc[2],o,c[0],c[1],hm-hTs-2.6,D])}
   list.sort((a,b)=>b[0]-a[0]);for(const it of list){if(it[5])drawLM(it[1],it[2],it[3],it[4],it[5]);else drawObj(it[1],it[2],it[3],it[4])}
  }
  // the coach
