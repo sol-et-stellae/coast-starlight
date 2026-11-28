@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Coast Starlight Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Work+Sans:ital,wght@0,400;0,500;0,600;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm postcard of a long train ride; labels whisper, the train is the hero
+   IDEA: a model-railroad diorama of the California coast, seen from a balloon
+   PICTURE: full-bleed sprite-stacked pixel map, LA to the Bay, with a little Superliner on it
+   COLOUR and TYPE: Pacific blue, golden November hills, sand, signal red; Pixelify Sans for names, Work Sans for the trip sheet
+   LAYOUT: map fills the phone; title chip top-left, compass top-right, trip sheet docked at the bottom */
+:root{--paperA:rgba(251,247,236,.93);--paper:#fbf7ec;--ink:#2a2924;--mute:#6d685c;--line:#e2dbc9;--accent:#d8452b;--beach:#1f9bb0;--plain:#7f9a24;--hill:#4a4840}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paperA:rgba(23,28,38,.92);--paper:#171c26;--ink:#eef0f4;--mute:#9aa3b2;--line:#2e3646;--hill:#b9b4a6}}
+:root[data-theme=dark]{--paperA:rgba(23,28,38,.92);--paper:#171c26;--ink:#eef0f4;--mute:#9aa3b2;--line:#2e3646;--hill:#b9b4a6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1f2838}
+body{font:15px/1.4 "Work Sans",system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#app{position:fixed;inset:0}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.chip{background:var(--paperA);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(15,22,35,.22);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.title{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:8px 13px 9px;display:flex;flex-direction:column;pointer-events:none}
+.title b{font:600 18px/1.1 "Pixelify Sans",system-ui,sans-serif}
+.title span{font-size:13px;color:var(--mute)}
+.tools{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:flex;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ibtn{width:44px;height:44px;display:grid;place-items:center;padding:0}
+.ibtn svg{width:22px;height:22px}
+#needle{transition:none}
+#card{position:absolute;top:calc(72px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));max-width:400px;padding:12px 14px 14px}
+#card[hidden]{display:none}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ch b{display:block;font:600 19px/1.15 "Pixelify Sans",system-ui,sans-serif}
+.ch span{font-size:13px;color:var(--mute)}
+#cClose{width:36px;height:36px;border:0;background:transparent;font-size:24px;line-height:1;color:var(--mute);margin:-6px -8px 0 0}
+#card p{margin:6px 0 10px;font-size:15px}
+#sheet{position:absolute;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;padding:12px 14px 10px}
+.now{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.kicon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#ece7da;color:#4f4b42}
+.kicon svg{width:22px;height:22px}
+.kicon[data-k="1"]{background:#d5eff3;color:#16798a}
+.kicon[data-k="2"]{background:#ecf1d0;color:#62791c}
+.where span,.next span{display:block;font-size:13px;color:var(--mute);white-space:nowrap}
+.where b{display:block;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.next{text-align:right}
+.next b{display:block;font-size:15px;font-weight:600;white-space:nowrap}
+.track{position:relative;height:30px;margin:8px 0 4px}
+#ticks{position:absolute;left:11px;right:11px;top:50%;height:0;pointer-events:none}
+#ticks i{position:absolute;top:-4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--paper);border:2px solid var(--mute)}
+#scrub{-webkit-appearance:none;appearance:none;position:relative;width:100%;height:30px;margin:0;background:transparent}
+#scrub::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
+#scrub::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p,0%),var(--line) var(--p,0%))}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);position:relative;z-index:2}
+#scrub::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid #fff}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.round{width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;padding:0;flex:none}
+.round svg{width:20px;height:20px}
+.pill{min-height:44px;border-radius:999px;padding:0 14px;border:1px solid var(--line);background:transparent;font-weight:500;font-size:14px;white-space:nowrap}
+.pill.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:8px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:16px;height:4px;border-radius:3px;margin-left:4px}
+.legend i:first-child{margin-left:0}
+.lb{background:var(--beach)}.lp{background:var(--plain)}.lh{background:var(--hill)}
+.sim{margin-left:auto}
+.pill[hidden]{display:none}
+.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2f9e5f;margin-right:7px;vertical-align:1px}
+.live.on::before{background:#6fdc9a}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#1f2838;color:#f3eee0;text-align:center;transition:opacity .5s}
+#loading b{display:block;font:600 26px "Pixelify Sans",system-ui,sans-serif;margin-bottom:6px}
+#loading span{color:#aab3c2}
+#loading.done{opacity:0;pointer-events:none}
+@media(max-width:380px){.pill{padding:0 11px}.sim{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="map" aria-label="Pixel-art map of the Coast Starlight route from Los Angeles to the San Francisco Bay Area"></canvas>
+<header class="title chip"><b>Coast Starlight</b><span>Los Angeles → Bay Area</span></header>
+<div class="tools">
+  <button id="compass" class="chip ibtn" aria-label="Point north up"><svg viewBox="0 0 24 24" id="needle"><path d="M12 2.5l3.6 9.5H8.4z" fill="#d8452b"/><path d="M12 21.5L8.4 12h7.2z" fill="currentColor" opacity=".5"/></svg></button>
+  <button id="fit" class="chip ibtn" aria-label="Show the whole route"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<div id="card" class="chip" hidden>
+  <div class="ch"><div><b id="cName"></b><span id="cCode"></span></div><button id="cClose" aria-label="Close">×</button></div>
+  <p id="cBlurb"></p>
+  <button id="cGo" class="pill">Move the train here</button>
+</div>
+<section id="sheet" class="chip">
+  <div class="now">
+    <span id="kIcon" class="kicon"></span>
+    <div class="where"><span id="kind">Through town</span><b id="place">Los Angeles</b></div>
+    <div class="next"><span id="nLab">Next stop</span><b id="nName">Burbank</b><span id="nDist"></span></div>
+  </div>
+  <div class="track"><div id="ticks"></div><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Train position along the route"></div>
+  <div class="ctrl">
+    <button id="play" class="round" aria-label="Pause"></button>
+    <button id="speed" class="pill" aria-label="Playback speed">1×</button>
+    <button id="follow" class="pill on" aria-pressed="true">Follow train</button>
+    <button id="chase" class="pill" aria-pressed="false">Heading up</button>
+    <button id="liveBtn" class="pill live" hidden>Live</button>
+  </div>
+  <div class="legend"><i class="lb"></i>Beach<i class="lp"></i>Plains<i class="lh"></i>Hills &amp; towns<span class="sim" id="liveTag">Simulated ride</span></div>
+</section>
+<div id="loading"><div><b>Coast Starlight</b><span id="lmsg">Laying track…</span></div></div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#map'),ctx=cv.getContext('2d',{alpha:false});
+const lmsg=$('#lmsg');
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const pause=()=>new Promise(r=>setTimeout(r,20));
+function h2(x,y){let n=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296}
+function vn(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,a=h2(ix,iy),b=h2(ix+1,iy),c=h2(ix,iy+1),d=h2(ix+1,iy+1),ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);return a+(b-a)*ux+(c-a)*uy+(a-b-c+d)*ux*uy}
+const fbm=(x,y)=>.5*vn(x/22,y/22)+.3*vn(x/9+17,y/9+5)+.2*vn(x/3.5+3,y/3.5+9);
+
+/* ---------- geography (lat, lon) ---------- */
+const LON0=-122.8,LON1=-117.85,LAT0=38.08,LAT1=33.62,KX=111.32*Math.cos(35.85*Math.PI/180),KY=110.57;
+const WKM=(LON1-LON0)*KX,HKM=(LAT0-LAT1)*KY;
+const P=(lat,lon)=>[(lon-LON0)*KX,(LAT0-lat)*KY];
+const proj=a=>a.map(p=>P(p[0],p[1]));
+const TEX=4,TW=Math.ceil(WKM*TEX),TH=Math.ceil(HKM*TEX),GW=Math.ceil(WKM),GH=Math.ceil(HKM);
+
+const LAND=[[38.3,-123.05],[38,-122.95],[37.995,-122.8],[37.93,-122.74],[37.905,-122.69],[37.895,-122.64],[37.86,-122.585],[37.83,-122.545],[37.815,-122.53],[37.787,-122.512],[37.76,-122.512],[37.71,-122.502],[37.67,-122.497],[37.6,-122.505],[37.54,-122.52],[37.495,-122.5],[37.46,-122.44],[37.37,-122.41],[37.26,-122.415],[37.18,-122.395],[37.11,-122.335],[37.05,-122.23],[37.01,-122.2],[36.95,-122.06],[36.962,-122.02],[36.97,-121.95],[36.96,-121.9],[36.9,-121.84],[36.8,-121.79],[36.72,-121.81],[36.68,-121.81],[36.61,-121.85],[36.6,-121.89],[36.64,-121.935],[36.58,-121.98],[36.55,-121.93],[36.515,-121.95],[36.45,-121.93],[36.38,-121.9],[36.31,-121.9],[36.24,-121.81],[36.15,-121.68],[36.05,-121.59],[35.97,-121.47],[35.85,-121.39],[35.73,-121.31],[35.665,-121.285],[35.64,-121.19],[35.56,-121.1],[35.48,-121],[35.44,-120.89],[35.37,-120.87],[35.28,-120.88],[35.25,-120.9],[35.2,-120.86],[35.16,-120.76],[35.18,-120.73],[35.14,-120.645],[35.1,-120.63],[35,-120.64],[34.9,-120.67],[34.83,-120.62],[34.755,-120.64],[34.685,-120.61],[34.62,-120.62],[34.577,-120.65],[34.51,-120.5],[34.449,-120.471],[34.465,-120.38],[34.47,-120.23],[34.462,-120.07],[34.45,-119.98],[34.405,-119.88],[34.41,-119.84],[34.405,-119.69],[34.415,-119.63],[34.39,-119.52],[34.373,-119.476],[34.33,-119.41],[34.318,-119.385],[34.275,-119.29],[34.23,-119.265],[34.18,-119.235],[34.145,-119.205],[34.11,-119.13],[34.085,-119.06],[34.045,-118.94],[34,-118.806],[34.03,-118.73],[34.035,-118.68],[34.04,-118.58],[34.01,-118.5],[33.98,-118.475],[33.95,-118.445],[33.89,-118.415],[33.84,-118.39],[33.8,-118.4],[33.77,-118.425],[33.74,-118.41],[33.705,-118.29],[33.73,-118.26],[33.76,-118.19],[33.735,-118.1],[33.66,-118],[33.62,-117.93],[33.6,-117.88],[33.55,-117.8],[33.4,-117.6],[33.4,-117.5],[38.4,-117.5],[38.4,-123.05]];
+const BAY=[[37.81,-122.545],[37.826,-122.495],[37.855,-122.478],[37.875,-122.462],[37.87,-122.445],[37.9,-122.47],[37.93,-122.5],[37.945,-122.48],[37.97,-122.485],[37.995,-122.445],[38.015,-122.465],[38.06,-122.5],[38.105,-122.44],[38.12,-122.3],[38.085,-122.25],[38.065,-122.22],[38.04,-122.25],[38.01,-122.3],[38,-122.36],[37.965,-122.4],[37.965,-122.43],[37.91,-122.385],[37.89,-122.32],[37.865,-122.31],[37.835,-122.3],[37.81,-122.32],[37.796,-122.282],[37.78,-122.262],[37.76,-122.282],[37.73,-122.252],[37.71,-122.222],[37.69,-122.18],[37.64,-122.16],[37.61,-122.14],[37.56,-122.1],[37.52,-122.062],[37.48,-122.02],[37.445,-121.985],[37.43,-122.005],[37.455,-122.11],[37.48,-122.16],[37.51,-122.21],[37.56,-122.26],[37.58,-122.3],[37.62,-122.36],[37.66,-122.38],[37.72,-122.365],[37.76,-122.385],[37.795,-122.392],[37.81,-122.42],[37.805,-122.45],[37.808,-122.476],[37.787,-122.5],[37.785,-122.545]];
+const ISLANDS=[[[34.05,-120.43],[34.07,-120.36],[34.03,-120.3],[34.01,-120.4]],[[34.02,-120.22],[34.03,-120.06],[33.96,-119.97],[33.9,-120.05],[33.93,-120.2]],[[34.06,-119.92],[34.07,-119.7],[34.05,-119.53],[33.99,-119.56],[33.97,-119.75],[34,-119.9]],[[34.018,-119.44],[34.016,-119.36],[34.008,-119.36],[34.01,-119.44]]];
+const ROUTE=[[34.056,-118.236],[34.075,-118.228],[34.095,-118.24],[34.115,-118.256],[34.145,-118.275],[34.17,-118.31],[34.1925,-118.353],[34.211,-118.448],[34.225,-118.5],[34.236,-118.56],[34.252,-118.6],[34.262,-118.635],[34.27,-118.665],[34.2705,-118.695],[34.275,-118.76],[34.285,-118.85],[34.27,-118.93],[34.25,-118.99],[34.22,-119.04],[34.205,-119.1],[34.199,-119.176],[34.225,-119.215],[34.255,-119.245],[34.276,-119.29],[34.3,-119.335],[34.32,-119.39],[34.345,-119.43],[34.372,-119.474],[34.392,-119.515],[34.41,-119.56],[34.42,-119.6],[34.42,-119.65],[34.4137,-119.692],[34.425,-119.75],[34.434,-119.828],[34.437,-119.88],[34.445,-119.95],[34.46,-120.03],[34.465,-120.09],[34.468,-120.16],[34.472,-120.23],[34.47,-120.3],[34.465,-120.37],[34.47,-120.43],[34.49,-120.47],[34.52,-120.51],[34.56,-120.6],[34.6,-120.625],[34.64,-120.615],[34.684,-120.604],[34.73,-120.6],[34.78,-120.585],[34.84,-120.535],[34.9,-120.55],[34.965,-120.572],[35.03,-120.59],[35.08,-120.61],[35.12,-120.622],[35.15,-120.625],[35.19,-120.62],[35.23,-120.63],[35.276,-120.651],[35.3,-120.645],[35.315,-120.628],[35.326,-120.646],[35.338,-120.632],[35.35,-120.624],[35.37,-120.62],[35.39,-120.61],[35.44,-120.64],[35.49,-120.67],[35.55,-120.705],[35.624,-120.689],[35.69,-120.695],[35.75,-120.7],[35.86,-120.8],[35.95,-120.86],[36.02,-120.905],[36.12,-121.03],[36.21,-121.13],[36.32,-121.24],[36.42,-121.32],[36.51,-121.44],[36.57,-121.52],[36.63,-121.6],[36.679,-121.657],[36.72,-121.71],[36.765,-121.755],[36.83,-121.76],[36.9,-121.745],[36.905,-121.68],[36.89,-121.62],[36.93,-121.585],[37.004,-121.567],[37.08,-121.605],[37.13,-121.65],[37.22,-121.74],[37.28,-121.83],[37.3297,-121.9025],[37.353,-121.937],[37.39,-121.955],[37.43,-121.965],[37.47,-121.99],[37.52,-122.02],[37.56,-122.03],[37.6,-122.07],[37.66,-122.1],[37.7,-122.14],[37.73,-122.175],[37.755,-122.205],[37.775,-122.235],[37.794,-122.2716],[37.81,-122.285],[37.825,-122.29],[37.8403,-122.2915]];
+const BUS=[[37.8403,-122.2915],[37.828,-122.318],[37.818,-122.355],[37.81,-122.367],[37.796,-122.385],[37.7895,-122.3965]];
+const STOPS=[
+ {n:'Los Angeles',c:'LAX',lat:34.0562,lon:-118.2365,b:'Union Station, the 1939 Mission Revival terminal. The trip starts here.',p:1},
+ {n:'Burbank',c:'BUR',lat:34.1925,lon:-118.353,b:'Beside Hollywood Burbank Airport, at the edge of the San Fernando Valley.',p:12},
+ {n:'Van Nuys',c:'VNC',lat:34.211,lon:-118.448,b:'The middle of the San Fernando Valley.',p:11},
+ {n:'Simi Valley',c:'SIM',lat:34.2705,lon:-118.695,b:'Just west of the Santa Susana Pass tunnels.',p:10},
+ {n:'Oxnard',c:'OXN',lat:34.199,lon:-119.176,b:'On the Oxnard Plain, where strawberry and vegetable fields run to the sea.',p:8},
+ {n:'Santa Barbara',c:'SBA',lat:34.4137,lon:-119.692,b:'A short walk from the beach and Stearns Wharf.',p:2},
+ {n:'San Luis Obispo',c:'SLO',lat:35.276,lon:-120.651,b:'At the foot of the Cuesta Grade and its horseshoe curve.',p:3},
+ {n:'Paso Robles',c:'PRB',lat:35.624,lon:-120.689,b:'Wine country at the head of the Salinas Valley.',p:7},
+ {n:'Salinas',c:'SNS',lat:36.679,lon:-121.657,b:'Farm town of the Salinas Valley and John Steinbeck’s birthplace.',p:6},
+ {n:'San Jose',c:'SJC',lat:37.3297,lon:-121.9025,b:'Diridon Station, gateway to the South Bay.',p:4},
+ {n:'Oakland',c:'OKJ',lat:37.794,lon:-122.2716,b:'Jack London Square, beside the Oakland Estuary.',p:9},
+ {n:'Emeryville',c:'EMY',lat:37.8403,lon:-122.2915,b:'The stop for San Francisco: Amtrak buses carry on across the Bay Bridge.',p:5}];
+const SFSTOP={n:'San Francisco',c:'bus',lat:37.7895,lon:-122.3965,b:'Reached by Amtrak Thruway bus from Emeryville.',p:13};
+const RANGES=[
+ [[[34.05,-119],[34.08,-118.75],[34.1,-118.5],[34.12,-118.3]],10,.62],
+ [[[34.36,-118.5],[34.3,-118.1],[34.3,-117.8]],24,1.1],
+ [[[34.33,-118.7],[34.4,-119],[34.5,-119.25]],14,.8],
+ [[[34.47,-119.55],[34.5,-119.85],[34.52,-120.2],[34.5,-120.45]],10,.8],
+ [[[34.62,-119.1],[34.75,-119.4],[34.8,-119.8],[35.05,-120.1],[35.3,-120.35]],30,.95],
+ [[[34.85,-118.9],[35.05,-118.55],[35.2,-118.3]],18,.95],
+ [[[35.4,-120.85],[35.75,-121.15],[36.1,-121.55],[36.42,-121.82]],22,1.05],
+ [[[35,-119.7],[35.5,-120.05]],12,.6],
+ [[[36.3,-121.08],[36.6,-121.35],[36.85,-121.5]],12,.6],
+ [[[35.9,-120.55],[36.4,-120.9],[36.9,-121.25],[37.3,-121.6],[37.7,-121.85],[37.92,-121.95]],26,.8],
+ [[[36.98,-121.78],[37.15,-122],[37.35,-122.25],[37.52,-122.42]],14,.72],
+ [[[37.6,-122.05],[37.85,-122.2],[37.95,-122.3]],6,.42],
+ [[[37.9,-122.62],[37.93,-122.55]],6,.55],
+ [[[35.22,-120.8],[35.32,-120.68],[35.38,-120.6]],7,.48],
+ [[[38.1,-120.15],[37.6,-119.6],[37,-119],[36.4,-118.6],[35.8,-118.32],[35.4,-118.2]],70,1.65],
+ [[[34.15,-118.95],[34.2,-118.8]],6,.4]];
+const PLAINS=[
+ [[34.27,-119.2],[34.245,-119],[34.17,-119],[34.1,-119.12],[34.16,-119.215]],
+ [[34.665,-120.56],[34.67,-120.4],[34.6,-120.4],[34.6,-120.56]],
+ [[35.02,-120.62],[35,-120.3],[34.88,-120.35],[34.9,-120.6]],
+ [[36.78,-121.84],[36.68,-121.77],[36.55,-121.61],[36.42,-121.45],[36.3,-121.33],[36.18,-121.23],[36.05,-121.05],[35.92,-120.93],[35.95,-120.8],[36.12,-121],[36.25,-121.1],[36.38,-121.23],[36.5,-121.35],[36.62,-121.47],[36.72,-121.53],[36.85,-121.66]],
+ [[36.95,-121.8],[36.93,-121.68],[36.85,-121.7],[36.86,-121.8]],
+ [[37.18,-121.72],[37.17,-121.64],[36.98,-121.5],[36.93,-121.55],[37,-121.62]],
+ [[38.1,-121.6],[37.7,-121.3],[37.3,-120.95],[36.9,-120.6],[36.5,-120.3],[36.1,-120],[35.7,-119.7],[35.3,-119.4],[35.05,-119.1],[35,-118.85],[35.15,-118.65],[35.5,-118.85],[36,-119],[36.6,-119.2],[37,-119.6],[37.4,-120],[37.8,-120.4],[38.1,-120.7]]];
+const VINES=[[[35.75,-120.85],[35.72,-120.5],[35.55,-120.55],[35.5,-120.75]],[[34.63,-120.25],[34.64,-119.98],[34.56,-119.95],[34.56,-120.25]]];
+const DESERT=[[[34.85,-118.95],[34.58,-118.45],[34.45,-117.8],[35.45,-117.8],[35.25,-118.4]]];
+const FOREST=[[[37.5,-122.45],[37.4,-122.15],[37.1,-121.85],[36.98,-121.8],[37,-122.15],[37.25,-122.4]],[[36.45,-121.95],[36.35,-121.75],[35.95,-121.35],[35.85,-121.42],[36.2,-121.85]],[[37.98,-122.75],[37.98,-122.52],[37.86,-122.52],[37.88,-122.7]]];
+const URBAN=[[34.05,-118.25,14],[34,-118.35,12],[33.9,-118.3,12],[33.85,-118.15,13],[34.1,-118.1,12],[33.8,-118,12],[33.72,-117.95,10],[34.02,-118.45,7],[34.2,-118.45,10],[34.22,-118.58,6],[34.18,-118.32,6],[34.27,-118.73,4],[34.18,-118.87,5],[34.2,-119.18,5],[34.27,-119.23,4],[34.22,-119.04,3],[34.42,-119.71,4],[34.43,-119.84,3],[34.64,-120.46,2.5],[34.95,-120.43,4],[35.28,-120.66,3],[35.62,-120.69,3],[35.49,-120.67,2],[36.68,-121.65,4],[36.6,-121.87,3],[36.97,-122.02,3],[36.91,-121.76,2],[37,-121.57,2.5],[37.13,-121.65,2],[37.33,-121.89,10],[37.38,-122.03,8],[37.43,-122.13,6],[37.52,-122.27,6],[37.6,-122.38,5],[37.73,-122.44,6],[37.77,-122.43,5],[37.55,-122,7],[37.65,-122.1,6],[37.75,-122.2,6],[37.83,-122.26,5],[37.9,-122.3,4],[37.95,-122.52,3]];
+const CORES=[[34.05,-118.25,3],[37.79,-122.405,2.4],[37.335,-121.89,1.5],[37.805,-122.27,1.2],[33.77,-118.19,1.1]];
+const LIGHTS=[[34.4486,-120.4711],[36.3064,-121.9016],[36.6335,-121.9339],[35.6656,-121.2843],[33.742,-118.4106],[37.1817,-122.3939]];
+const ZONES=[
+ [1,'Ventura',34.28,-119.3,5],[1,'Rincon',34.37,-119.46,6],[1,'Carpinteria',34.395,-119.53,4],[1,'Summerland',34.42,-119.6,4],[1,'Santa Barbara waterfront',34.41,-119.69,3],[1,'Goleta',34.43,-119.85,4],[1,'Gaviota Coast',34.465,-120.12,14],[1,'Point Conception',34.47,-120.44,6],[1,'Jalama',34.52,-120.51,5],[1,'Surf Beach',34.68,-120.61,8],[1,'Pismo Beach',35.13,-120.63,7],
+ [2,'Oxnard Plain',34.21,-119.1,12],[2,'Santa Maria Valley',34.95,-120.5,15],[2,'Paso Robles wine country',35.6,-120.68,15],[2,'Salinas Valley',36.25,-121.15,50],[2,'Pajaro Valley',36.88,-121.72,8],[2,'Santa Clara Valley',37.1,-121.62,14],
+ [3,'Los Angeles',34.07,-118.24,8],[3,'Burbank',34.19,-118.35,5],[3,'San Fernando Valley',34.22,-118.5,12],[3,'Simi Valley',34.27,-118.72,8],[3,'Camarillo',34.22,-119.04,5],[3,'Oxnard',34.2,-119.18,4],[3,'Ventura',34.27,-119.26,4],[3,'Santa Barbara',34.42,-119.7,6],[3,'San Luis Obispo',35.28,-120.66,5],[3,'Atascadero',35.49,-120.67,4],[3,'Paso Robles',35.62,-120.69,4],[3,'Salinas',36.68,-121.65,6],[3,'Gilroy',37,-121.57,4],[3,'San Jose',37.33,-121.9,12],[3,'East Bay',37.65,-122.1,12],[3,'Oakland',37.8,-122.27,5],[3,'Emeryville',37.84,-122.29,3],
+ [0,'Santa Susana Pass',34.265,-118.64,6],[0,'Las Posas hills',34.27,-118.95,8],[0,'Vandenberg hills',34.8,-120.57,14],[0,'Nipomo Mesa',35.03,-120.59,8],[0,'Cuesta Grade',35.34,-120.63,8],[0,'Santa Margarita',35.4,-120.61,5],[0,'Upper Salinas River',35.85,-120.78,20],[0,'Aromas hills',36.89,-121.64,6],[0,'Coyote Valley',37.22,-121.74,8]];
+const REGIONS=[
+ ['Pacific Ocean',35.2,-121.95,1,0,5],['Santa Barbara Channel',34.24,-119.8,1,2.5,14],['Monterey Bay',36.82,-121.96,1,2,14],['San Francisco Bay',37.6,-122.2,1,2.5,16],['Channel Islands',33.92,-119.75,1,1.5,6],
+ ['Big Sur',36.1,-121.55,0,1.5,8],['Salinas Valley',36.25,-121.1,0,1.2,8],['San Joaquin Valley',36.4,-120.1,0,0,4],['Santa Lucia Range',35.85,-121.08,0,2,8],['Los Padres',34.85,-119.75,0,1.2,6],['Oxnard Plain',34.17,-119.08,0,3,14],['Gaviota Coast',34.5,-120.12,0,3,16],['Sierra Nevada',37,-118.95,0,0,4],['Mojave Desert',34.9,-118.15,0,0,5],['Cuesta Grade',35.35,-120.595,0,6,40],['Santa Susana Pass',34.282,-118.64,0,6,40],['Point Conception',34.438,-120.475,0,4,40],['Rincon',34.36,-119.462,0,6,40],['Surf Beach',34.69,-120.632,0,6,40],['Pismo Beach',35.125,-120.655,0,5,40],['Santa Cruz Mountains',37.2,-122.05,0,1.6,8],['Diablo Range',37.2,-121.4,0,1.6,8],['Santa Ynez Mountains',34.535,-119.85,0,3,12],['Golden Gate',37.822,-122.505,1,4,40]];
+
+/* ---------- helpers ---------- */
+function pip(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const xi=p[i][0],yi=p[i][1],xj=p[j][0],yj=p[j][1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function prepPolys(list){return list.map(a=>{const p=proj(a);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}return{p,x0,x1,y0,y1}})}
+function inPolys(x,y,L){for(const o of L)if(x>=o.x0&&x<=o.x1&&y>=o.y0&&y<=o.y1&&pip(x,y,o.p))return true;return false}
+function segD(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=clamp(t,0,1);const ex=ax+t*dx-px,ey=ay+t*dy-py;return Math.sqrt(ex*ex+ey*ey)}
+function wrapA(a){while(a>Math.PI)a-=TAU;while(a<-Math.PI)a+=TAU;return a}
+
+/* ---------- world data ---------- */
+let CLS,DL,DO,ELEV,BIO,SHADE,tex,RX,RY,RK,RN,N,TOTAL,STEP=.2,RUNS=[],ZN=[];
+const RG=new Map();
+function gi(x,y){return clamp(y|0,0,GH-1)*GW+clamp(x|0,0,GW-1)}
+function ti(x,y){return clamp((y*TEX)|0,0,TH-1)*TW+clamp((x*TEX)|0,0,TW-1)}
+function bil(G,x,y){x-=.5;y-=.5;if(x<0)x=0;if(y<0)y=0;let ix=x|0,iy=y|0;if(ix>=GW-1){ix=GW-2;x=GW-1}if(iy>=GH-1){iy=GH-2;y=GH-1}const tx=x-ix,ty=y-iy,i=iy*GW+ix,a=G[i],b=G[i+1],c=G[i+GW],d=G[i+GW+1];return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty}
+
+function buildRoute(){
+ const p=proj(ROUTE),sm=[];
+ for(let i=0;i<p.length-1;i++){const p0=p[Math.max(i-1,0)],p1=p[i],p2=p[i+1],p3=p[Math.min(i+2,p.length-1)];const n=Math.max(2,Math.ceil(Math.hypot(p2[0]-p1[0],p2[1]-p1[1])/.25));
+  for(let s=0;s<n;s++){const t=s/n,t2=t*t,t3=t2*t;const f=(a,b,c,d)=>.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);sm.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])])}}
+ sm.push(p[p.length-1]);
+ const xs=[sm[0][0]],ys=[sm[0][1]];let carry=0;
+ for(let i=1;i<sm.length;i++){let ax=sm[i-1][0],ay=sm[i-1][1];const bx=sm[i][0],by=sm[i][1];let L=Math.hypot(bx-ax,by-ay);let need=STEP-carry;while(L>=need){const t=need/L;ax+=(bx-ax)*t;ay+=(by-ay)*t;xs.push(ax);ys.push(ay);L-=need;need=STEP}carry=STEP-need+L;}
+ const lx=sm[sm.length-1];if(Math.hypot(lx[0]-xs[xs.length-1],lx[1]-ys[ys.length-1])>.02){xs.push(lx[0]);ys.push(lx[1])}
+ RX=Float64Array.from(xs);RY=Float64Array.from(ys);N=RX.length;
+ TOTAL=(N-2)*STEP+Math.hypot(RX[N-1]-RX[N-2],RY[N-1]-RY[N-2]);
+ for(let i=0;i<N;i+=2){const k=(RX[i]|0)*4096+(RY[i]|0);let a=RG.get(k);if(!a)RG.set(k,a=[]);a.push(i)}
+}
+function rdAt(i){return i<N-1?i*STEP:TOTAL}
+function at(d){
+ if(d<0){const h=Math.atan2(RY[3]-RY[0],RX[3]-RX[0]);return{x:RX[0]+Math.cos(h)*d,y:RY[0]+Math.sin(h)*d,h}}
+ if(d>=TOTAL){const h=Math.atan2(RY[N-1]-RY[N-4],RX[N-1]-RX[N-4]);return{x:RX[N-1],y:RY[N-1],h}}
+ const i=Math.min(N-2,Math.floor(d/STEP)),a=rdAt(i),b=rdAt(i+1),t=(d-a)/(b-a||1);
+ const j0=Math.max(0,i-2),j1=Math.min(N-1,i+3);
+ return{x:RX[i]+(RX[i+1]-RX[i])*t,y:RY[i]+(RY[i+1]-RY[i])*t,h:Math.atan2(RY[j1]-RY[j0],RX[j1]-RX[j0])}
+}
+function routeDist(x,y){let b=1e18;const cx=x|0,cy=y|0;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const a=RG.get((cx+dx)*4096+cy+dy);if(!a)continue;for(const i of a){const ex=RX[i]-x,ey=RY[i]-y,d=ex*ex+ey*ey;if(d<b)b=d}}return Math.sqrt(b)}
+
+function routeFar(x,y){let b=1e18;for(let i=0;i<N;i+=5){const ex=RX[i]-x,ey=RY[i]-y,d=ex*ex+ey*ey;if(d<b)b=d}return Math.sqrt(b)}
+function buildMask(){
+ const c=document.createElement('canvas');c.width=TW;c.height=TH;const g=c.getContext('2d');
+ g.fillStyle='#000';g.fillRect(0,0,TW,TH);
+ const path=a=>{g.beginPath();a.forEach((q,i)=>{const p=P(q[0],q[1]);i?g.lineTo(p[0]*TEX,p[1]*TEX):g.moveTo(p[0]*TEX,p[1]*TEX)});g.closePath()};
+ g.fillStyle='#f00';path(LAND);g.fill();ISLANDS.forEach(a=>{path(a);g.fill()});
+ g.fillStyle='#00f';path(BAY);g.fill();
+ g.strokeStyle='#f00';g.lineWidth=3;g.lineJoin=g.lineCap='round';g.beginPath();for(let i=0;i<N;i+=3)i?g.lineTo(RX[i]*TEX,RY[i]*TEX):g.moveTo(RX[i]*TEX,RY[i]*TEX);g.lineTo(RX[N-1]*TEX,RY[N-1]*TEX);g.stroke();
+ const d=g.getImageData(0,0,TW,TH).data;CLS=new Uint8Array(TW*TH);
+ for(let i=0,o=0;i<CLS.length;i++,o+=4)CLS[i]=d[o]>127?1:d[o+2]>127?2:0;
+ c.width=c.height=1;
+}
+function chamfer(val){
+ const n=TW*TH,D=new Uint16Array(n);for(let i=0;i<n;i++)D[i]=CLS[i]===val?0:60000;
+ for(let y=0;y<TH;y++){const r=y*TW;for(let x=0;x<TW;x++){const i=r+x;let v=D[i];if(!v)continue;let t;if(x>0){t=D[i-1]+3;if(t<v)v=t}if(y>0){t=D[i-TW]+3;if(t<v)v=t;if(x>0){t=D[i-TW-1]+4;if(t<v)v=t}if(x<TW-1){t=D[i-TW+1]+4;if(t<v)v=t}}D[i]=v}}
+ for(let y=TH-1;y>=0;y--){const r=y*TW;for(let x=TW-1;x>=0;x--){const i=r+x;let v=D[i];if(!v)continue;let t;if(x<TW-1){t=D[i+1]+3;if(t<v)v=t}if(y<TH-1){t=D[i+TW]+3;if(t<v)v=t;if(x<TW-1){t=D[i+TW+1]+4;if(t<v)v=t}if(x>0){t=D[i+TW-1]+4;if(t<v)v=t}}D[i]=v}}
+ return D}
+
+function buildGrid(){
+ const R=RANGES.map(([pts,w,h])=>{const p=proj(pts);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const q of p){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}return{p,w,h,x0:x0-w,x1:x1+w,y0:y0-w,y1:y1+w}});
+ const PL=prepPolys(PLAINS),VI=prepPolys(VINES),DE=prepPolys(DESERT),FO=prepPolys(FOREST);
+ const UR=URBAN.map(u=>{const p=P(u[0],u[1]);return[p[0],p[1],u[2]]});
+ ELEV=new Float32Array(GW*GH);BIO=new Uint8Array(GW*GH);SHADE=new Float32Array(GW*GH);
+ for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+  const x=gx+.5,y=gy+.5,g=gy*GW+gx,c=CLS[Math.min(TH-1,gy*TEX+2)*TW+Math.min(TW-1,gx*TEX+2)];
+  if(c!==1){BIO[g]=c===2?1:0;continue}
+  let m=0;for(const r of R){if(x<r.x0||x>r.x1||y<r.y0||y>r.y1)continue;let d=1e9;for(let k=0;k<r.p.length-1;k++)d=Math.min(d,segD(x,y,r.p[k][0],r.p[k][1],r.p[k+1][0],r.p[k+1][1]));const t=1-d/(r.w/2);if(t>0){const v=r.h*t*t*(3-2*t);if(v>m)m=v}}
+  const f=fbm(x,y);let e=m*(.5+f)+.12*f,b=2,urb=false;
+  for(const u of UR){const dx=x-u[0],dy=y-u[1];if(dx*dx+dy*dy<u[2]*u[2]){urb=true;break}}
+  if(urb&&e<.55)b=8;else if(e<.6&&inPolys(x,y,VI))b=6;else if(e<.75&&inPolys(x,y,PL))b=5;else if(e<.7&&inPolys(x,y,DE))b=7;else if(e>.15&&inPolys(x,y,FO))b=4;else if(e>.44)b=3;
+  if(b===5||b===6||b===8)e*=.25;
+  ELEV[g]=e;BIO[g]=b}
+ for(let gy=1;gy<GH-1;gy++)for(let gx=1;gx<GW-1;gx++){const g=gy*GW+gx;SHADE[g]=(ELEV[g-GW-1]-ELEV[g+GW+1])*.9}
+}
+
+function buildTexture(){
+ tex=document.createElement('canvas');tex.width=TW;tex.height=TH;const g=tex.getContext('2d');
+ const img=g.createImageData(TW,TH),D=img.data;
+ const FIELD=[[162,190,96],[138,175,84],[201,180,104],[176,138,90],[214,196,124],[118,160,82]];
+ for(let py=0;py<TH;py++){const fy=py/TEX,lat=LAT0-fy/KY,north=clamp((lat-34.6)/3,0,1)*.6;
+  for(let px=0;px<TW;px++){const i=py*TW+px,o=i*4,c=CLS[i],n=h2(px,py);let r,gg,b;
+   if(c!==1){const dd=DL[i]/3+(n-.5)*1.6;
+    if(c===0){if(dd<1.3){r=228;gg=245;b=241}else if(dd<5){r=104;gg=196;b=204}else if(dd<14){r=70;gg=163;b=200}else if(dd<36){r=47;gg=130;b=184}else if(dd<90){r=37;gg=105;b=166}else{r=30;gg=89;b=148}
+     if(n>.995&&dd>3){r+=36;gg+=36;b+=28}}
+    else{if(dd<1.3){r=160;gg=200;b=200}else if(dd<6){r=86;gg=160;b=190}else{r=63;gg=134;b=176}}
+   }else{
+    const fx=px/TEX,jx=clamp((fx+(n-.5)*.7)|0,0,GW-1),jy=clamp((fy+(h2(py,px)-.5)*.7)|0,0,GH-1),bi=BIO[jy*GW+jx];
+    const doc=DO[i]/3+(n-.5)*1.2;
+    if(doc<1.7){if(doc<.9){r=214;gg=192;b=142}else{r=238;gg=219;b=168}}
+    else{
+     const e=bil(ELEV,fx,fy);
+     switch(bi){
+      case 3:{const ee=e+(n-.5)*.08;if(ee<.7){r=158;gg=150;b=90}else if(ee<1){r=122;gg=128;b=74}else if(ee<1.22){r=94;gg=116;b=68}else if(ee<1.42||lat<35.3){r=154;gg=148;b=138}else{r=242;gg=244;b=246}if(n<.12&&ee<1.42){r*=.86;gg*=.86;b*=.86}break}
+      case 4:if(n<.3){r=60;gg=96;b=52}else if(n>.92){r=98;gg=140;b=78}else{r=78;gg=122;b=66}break;
+      case 5:{if(px%7===0||py%5===0){r=196;gg=182;b=130}else{const fh=h2((px/7|0)+777,(py/5|0)+333),f=FIELD[(fh*6)|0];r=f[0];gg=f[1];b=f[2];if(fh<.6&&((fh<.3?px:py)%2===0)){r*=.88;gg*=.88;b*=.88}}break}
+      case 6:if(px%9===0||py%6===0){r=190;gg=170;b=120}else if(py%2===0){r=198;gg=156;b=72}else{r=156;gg=108;b=64}break;
+      case 7:if(n<.05){r=190;gg=172;b=124}else{r=229;gg=210;b=162}break;
+      case 8:if(px%6===0||py%6===0){r=176;gg=168;b=156}else{const bh=h2(px/6|0,py/6|0);if(bh<.08){r=150;gg=178;b=100}else{const v=(bh-.5)*22;r=206+v;gg=198+v;b=184+v}}break;
+      default:r=211+(160-211)*north;gg=176+(170-176)*north;b=92+(96-92)*north;if(n<.035){r=122;gg=132;b=70}
+     }
+     const m=1+clamp(bil(SHADE,fx,fy),-.32,.32)+(n-.5)*.06;r*=m;gg*=m;b*=m}
+   }
+   D[o]=r;D[o+1]=gg;D[o+2]=b;D[o+3]=255}}
+ g.putImageData(img,0,0);
+}
+
+function classify(){
+ RK=new Uint8Array(N);RN=new Uint16Array(N);
+ const Z=ZONES.map(z=>{const p=P(z[2],z[3]);return{k:z[0],n:z[1],x:p[0],y:p[1],r:z[4]}});
+ const names=[];const nameId=s=>{let i=names.indexOf(s);if(i<0){names.push(s);i=names.length-1}return i};
+ for(let i=0;i<N;i++){const x=RX[i],y=RY[i],doc=DO[ti(x,y)]/3/TEX,b=BIO[gi(x,y)];RK[i]=doc<1.4?1:(b===5||b===6)?2:b===8?3:0}
+ // merge short runs
+ for(let pass=0;pass<2;pass++){let s=0;for(let i=1;i<=N;i++){if(i===N||RK[i]!==RK[s]){if((i-s)*STEP<2.2&&s>0)for(let j=s;j<i;j++)RK[j]=RK[s-1];s=i}}}
+ for(let i=0;i<N;i++){const k=RK[i],x=RX[i],y=RY[i];let best=null,bd=1e9;for(const z of Z){if(z.k!==k)continue;const d=Math.hypot(z.x-x,z.y-y);if(d<z.r&&d<bd){bd=d;best=z.n}}
+  if(!best){let sd=1e9;for(const s of STOPS){const d=Math.hypot(s.x-x,s.y-y);if(d<sd){sd=d;best='Near '+s.n}}}
+  RN[i]=nameId(best)}
+ ZN=names;
+ RUNS=[];let s=0;for(let i=1;i<=N;i++){if(i===N||RK[i]!==RK[s]){RUNS.push([RK[s],s,Math.min(N-1,i)]);s=i}}
+}
+function placeStops(){
+ for(const s of [...STOPS,SFSTOP]){const p=P(s.lat,s.lon);s.x=p[0];s.y=p[1]}
+ for(const s of STOPS){let bi=0,bd=1e18;for(let i=0;i<N;i++){const d=(RX[i]-s.x)**2+(RY[i]-s.y)**2;if(d<bd){bd=d;bi=i}}s.d=rdAt(bi);s.x=RX[bi];s.y=RY[bi];s.h=at(s.d).h}
+ STOPS[0].d=0;STOPS[STOPS.length-1].d=TOTAL;
+}
+
+/* ---------- sprites ---------- */
+function mk(w,d,h,f){const L=[];for(let z=0;z<h;z++){const c=document.createElement('canvas');c.width=w;c.height=d;const g=c.getContext('2d'),im=g.createImageData(w,d),a=im.data,sh=.7+.3*(h>1?z/(h-1):1);let any=0;
+ for(let y=0;y<d;y++)for(let x=0;x<w;x++){const col=f(x,y,z);if(!col)continue;any=1;const i=(y*w+x)*4;a[i]=Math.min(255,(col>>16&255)*sh);a[i+1]=Math.min(255,(col>>8&255)*sh);a[i+2]=Math.min(255,(col&255)*sh);a[i+3]=255}
+ if(any){g.putImageData(im,0,0);L.push(c)}else L.push(null)}return{w,d,h,L}}
+const S={};
+function setModel(w,d,h,pts){const m=new Map(pts.map(p=>[p[0]+','+p[1]+','+p[2],p[3]]));return mk(w,d,h,(x,y,z)=>m.get(x+','+y+','+z)||0)}
+function buildSprites(){
+ S.oak=[0,1,2].map(v=>mk(9,9,8,(x,y,z)=>{if(z<3)return x===4&&y===4?0x6b4a2f:0;const dx=x-4,dy=y-4,dz=(z-5)/2.3,r=(dx*dx+dy*dy)/(12+v)+dz*dz;if(r>1||h2(x*7+v*91,y*13+z*29)<.1)return 0;return z>=7?0x9bbb58:z>=5?0x7a9e45:0x5e8237}));
+ S.pine=[0,1].map(v=>{const H=12+v*3;return mk(7,7,H,(x,y,z)=>{const dx=x-3,dy=y-3;if(z<2)return dx===0&&dy===0?0x5d4030:0;const r=3.2*(1-(z-2)/(H-1.5));if(dx*dx+dy*dy>r*r+.3)return 0;return (z+((dx+dy)&1))%3===0?0x2f5a34:(v?0x35633a:0x3f7040)})});
+ S.palm=[1,-1].map(sg=>{const pts=[];for(let z=0;z<11;z++)pts.push([5+sg*Math.round(z*.15),5,z,0x8a6a45]);const tx=5+sg*2;for(let k=0;k<6;k++){const a=k*TAU/6+(sg>0?.3:0);for(let t=1;t<=4;t++){const z=t<=2?12:t===3?11:10;pts.push([tx+Math.round(Math.cos(a)*t),5+Math.round(Math.sin(a)*t),z,t%2?0x4e8a3a:0x6aa046])}}pts.push([tx,5,12,0x6aa046]);return setModel(11,11,13,pts)});
+ S.bush=[0,1].map(v=>mk(5,5,3,(x,y,z)=>{const dx=x-2,dy=y-2,r=(dx*dx+dy*dy)/5+((z-.5)/2)**2;return r<1&&h2(x+v*9,y*5+z)>.15?(v?0x8a9a50:0x7c8a46):0}));
+ S.josh=setModel(7,7,8,[[3,3,0,0x8a7a55],[3,3,1,0x8a7a55],[3,3,2,0x8a7a55],[3,3,3,0x8a7a55],[3,3,4,0x8a7a55],[2,3,4,0x8a7a55],[1,3,5,0x8a7a55],[1,3,6,0x6f8a3c],[4,3,4,0x8a7a55],[5,3,5,0x8a7a55],[5,2,6,0x6f8a3c],[3,4,5,0x8a7a55],[3,5,6,0x6f8a3c],[3,3,5,0x6f8a3c]]);
+ S.house=[0,1,2,3].map(v=>{const wall=[0xefe3c8,0xf3d5b0,0xe9e6dc,0xdfe8ea][v],roof=[0xc4563a,0xb94e33,0x8a7f78,0xc4563a][v];return mk(8,7,6,(x,y,z)=>{if(z<3){if(x<1||x>6||y<1||y>5)return 0;if(z===1&&(y===1||y===5)&&x%2===0)return 0x6d8fa8;return wall}const k=z-3;return x>=k&&x<=7-k&&y>=k&&y<=6-k?roof:0})});
+ S.tower=[0,1,2,3].map(v=>{const H=10+v*4,body=[0x9fb6c8,0xd8cdb8,0x7f97ad,0xc9c3b6][v];return mk(6,6,H,(x,y,z)=>{if(z===H-1)return x>0&&x<5&&y>0&&y<5?0x8a8d92:body;const edge=x===0||x===5||y===0||y===5;if(edge&&z%2===1&&((x+y)&1))return 0xe8f0f5;return body})});
+ S.barn=mk(10,7,7,(x,y,z)=>{if(z<4){if(x===0&&y>=2&&y<=4&&z<3)return 0xf2ead8;return (z===3&&(x===0||x===9))?0xf2ead8:0xb5402f}const k=z-4;return y>=k&&y<=6-k?0x6a6668:0});
+ S.hay=mk(3,3,2,(x,y,z)=>z===1&&(x!==1&&y!==1)?0:0xd6b55a);
+ S.cow=[0,1].map(v=>mk(5,3,3,(x,y,z)=>{if(z===0)return (x===0||x===3)&&(y===0||y===2)?0x3a3330:0;if(x===4)return z===2&&y===1?(v?0x7a4a2e:0xf0ede6):0;if(v)return 0x8a5a3a;return h2(x*3,y*5+z)<.35?0x2e2a28:0xf0ede6}));
+ S.mill=mk(5,5,10,(x,y,z)=>{if(z===9)return x===2&&y===2?0x6a6d70:0;const k=Math.round(z*.2);const lx=x===k||x===4-k,ly=y===k||y===4-k;if(lx&&ly)return 0x8f9296;if(z%3===0&&((lx&&y>k&&y<4-k)||(ly&&x>k&&x<4-k)))return 0x9a9da1;return 0});
+ S.blade=mk(11,11,1,(x,y)=>(x===5&&y===5)?0x58595c:(x===5||y===5)?0xe6e6e0:0);
+ S.umb=[0xe0503f,0x2e86c9].map(cl=>mk(7,7,5,(x,y,z)=>{const dx=x-3,dy=y-3,r=dx*dx+dy*dy;if(z<3)return r===0?0xdedad0:0;const st=((Math.atan2(dy,dx)+Math.PI)/(TAU/8)|0)%2?0xfaf6ee:cl;if(z===3)return r<=10&&r>=4?st:0;return r<=4?st:0}));
+ S.light=mk(5,5,14,(x,y,z)=>{const dx=x-2,dy=y-2,r=dx*dx+dy*dy;if(z<2)return r<=8?0xe9e4d8:0;if(z<10)return r<=2?(z===6||z===7?0xc8352b:0xf6f4ee):0;if(z<12)return r<=1?0xffd86a:r<=2?0x3a3b3e:0;return r<=(z===12?1:0)?0xc8352b:0});
+ S.station=mk(14,8,7,(x,y,z)=>{if(z===0)return 0xb3ada2;if(x>=11&&x<=12&&y>=4&&y<=5)return z<6?0xefe1c2:0xc4563a;if(z<4)return x>=2&&x<=10&&y>=3&&y<=6?(z===2&&y===3&&x%2===0?0x6d8fa8:0xefe1c2):0;const k=z-4;return x>=1+k&&x<=11-k&&y>=2+k&&y<=7-k?0xc4563a:0});
+ S.pin=[0xd8452b,0x6e8299].map(cl=>mk(5,5,11,(x,y,z)=>{const dx=x-2,dy=y-2,r=dx*dx+dy*dy;if(z<7)return r===0?0x3c3d40:0;const dz=z-8.5;return r+dz*dz*1.4<=4.2?cl:0}));
+ S.boat=mk(9,4,7,(x,y,z)=>{if(z===0)return x>=1&&x<=7&&y>=1&&y<=2?0x2e6ea6:0;if(z===1)return x<=8&&y>=1&&y<=2?0xf8f6f0:0;if(x===4&&y===1)return 0xcfcfcf;if(y===1&&x>4&&x<=4+(7-z))return 0xfdfbf3;return 0});
+ S.wave=mk(9,3,1,(x,y)=>(y===2&&x>=2&&x<=6)||(y===1&&(x===1||x===7))||(y===0&&(x===0||x===8))?0xf2fbfb:0);
+ S.loco=mk(20,6,7,(x,y,z)=>{if(z===0)return y>=1&&y<=4&&((x>=2&&x<=5)||(x>=14&&x<=17))?0x2c2c30:0;if(y<1||y>4)return 0;if(x===19&&(z>=5||y===1||y===4))return 0;if(z===6)return x>=1&&x<=16&&y>=2&&y<=3?0xb8bdc5:0;if(z>=4&&x>=17)return 0x2e3a48;if(z===2)return 0x2f5da8;if(z===3&&(y===1||y===4))return 0xc8352b;return 0xd3d7dd});
+ S.car=mk(22,6,8,(x,y,z)=>{if(z===0)return y>=1&&y<=4&&((x>=2&&x<=5)||(x>=16&&x<=19))?0x2c2c30:0;if(y<1||y>4)return 0;if(z===7)return x>=1&&x<=20&&y>=2&&y<=3?0xbcc1c8:0;const side=y===1||y===4;if(side&&(z===3||z===5)&&x>=1&&x<=20&&x%3!==0)return 0x33404e;if(side&&z===2)return 0x2f5da8;return 0xd3d7dd});
+ S.bridge=mk(48,3,14,(x,y,z)=>{const tw=x===11||x===12||x===35||x===36;if(tw&&(y===0||y===2))return 0xc0402e;if(tw&&(z===13||z===9))return 0xc0402e;if(z===5)return y===1?0x77716b:0xb53a2a;if(y===1)return 0;let cz;if(x>12&&x<35)cz=Math.round(6+7*((x-23.5)/11.5)**2);else if(x<11)cz=Math.round(6+7*x/11);else if(x>36)cz=Math.round(6+7*(47-x)/11);else return 0;return z===cz?0xc94a35:0});
+ const MK={gold:t=>t<.5?0xcfae5c:0xbf9f52,chap:t=>t<.3?0xa79b5a:t<.65?0x8b8a4e:0xa49a80,grn:t=>t<.5?0x557f45:t<.8?0x6a8a4f:0x7d9a5a,sierra:t=>t<.35?0x5d7344:t<.62?0x8e877b:0xf1f3f5};
+ S.mtn={};for(const k in MK)S.mtn[k]=[0,1,2,3].map(v=>mk(40,40,16,(x,y,z)=>{const dx=x-19.5,dy=y-19.5,a=Math.atan2(dy,dx),r=Math.hypot(dx,dy),t=z/16;const nn=vn(Math.cos(a)*1.6+v*7+t*2,Math.sin(a)*1.6+v*3+t*2);const R=19*Math.pow(1-t,.85)*(.66+.44*nn);if(r>R)return 0;const col=MK[k](t+(nn-.5)*.12);if(h2(x+v*50,y+z*40)<.1&&k!=='sierra'){return ((col>>16&255)*.85)<<16|((col>>8&255)*.85)<<8|((col&255)*.85)}return col}));
+}
+
+/* ---------- procedural scatter ---------- */
+const memo=new Map();
+function mtnAt(C,cx,cy){const key='m'+C+'_'+cx+'_'+cy;if(memo.has(key))return memo.get(key);let o=null;
+ const r1=h2(cx*3+C*101,cy*5+7),r2=h2(cx+C*7,cy*3+13),r3=h2(cx*11+1,cy*17+C);const x=(cx+.15+.7*r1)*C,y=(cy+.15+.7*r2)*C;
+ if(x>0&&y>0&&x<WKM&&y<HKM){const g=gi(x,y),b=BIO[g],e=ELEV[g];if(b>=2&&e>(C>=24?.62:C>=12?.5:.44)){const diam=C*(.7+.45*r3)*Math.min(1.15,.55+e*.5);
+  if(routeFar(x,y)>diam*.5){const kind=e>1.1?'sierra':b===4?'grn':e<.62?'gold':'chap';o={x,y,diam,lift:Math.min(1.4,.6+e*.5),m:S.mtn[kind][(r3*4)|0],ang:r1*TAU}}}}
+ memo.set(key,o);return o}
+function propAt(C,cx,cy){const key='p'+C+'_'+cx+'_'+cy;if(memo.has(key))return memo.get(key);let o=null;
+ const r1=h2(cx*7+C*1000|0,cy*3+5),r2=h2(cx*5+3,cy*11+(C*100|0)),r=h2(cx*13+(C*77|0),cy*7+1);const x=(cx+.1+.8*r1)*C,y=(cy+.1+.8*r2)*C;
+ if(x>0&&y>0&&x<WKM&&y<HKM){const t=ti(x,y),c=CLS[t];
+  if(c!==1){const dl=DL[t]/3/TEX;
+   if(c===0&&C<=2&&dl>.25&&dl<2.4&&r<.75){const gx=DL[ti(x+.4,y)]-DL[ti(x-.4,y)],gy=DL[ti(x,y+.4)]-DL[ti(x,y-.4)];o={x,y,m:S.wave,ang:Math.atan2(gy,gx)+Math.PI/2,type:'wave',ph:r*40}}
+   else if(c===0&&C>=2&&C<=4&&dl>4&&dl<30&&r<.06)o={x,y,m:S.boat,ang:r*400,type:'boat',ph:r*90};
+   else if(c===2&&C>=.5&&C<=2&&dl>.6&&r<.06)o={x,y,m:S.boat,ang:r*400,type:'boat',ph:r*90};
+  }else{const g=gi(x,y),b=BIO[g],e=ELEV[g],doc=DO[t]/3/TEX,lat=LAT0-y/KY;let m=null,ang=r2*TAU,type='';
+   if(doc<.9){if(lat<35.3){if(r<.4)m=S.palm[(r*20|0)%2];else if(r<.6&&b===8)m=S.umb[(r*40|0)%2]}else if(r<.35)m=S.pine[0]}
+   else switch(b){
+    case 2:if(r<.55)m=S.oak[(r*30|0)%3];else if(r<.7)m=S.bush[(r*50|0)%2];else if(r<.74)m=S.cow[(r*99|0)%2];else if(r<.76){m=S.house[(r*77|0)%4];ang=0}break;
+    case 3:if(e>1.15){if(r<.7)m=S.pine[(r*20|0)%2]}else if(r<.5)m=S.bush[(r*50|0)%2];else if(r<.72)m=S.oak[(r*30|0)%3];else if(r<.8)m=S.pine[0];break;
+    case 4:if(r<.9)m=S.pine[(r*20|0)%2];break;
+    case 5:if(r<.12)m=S.hay;else if(r<.19)m=S.cow[(r*99|0)%2];else if(r<.215){m=S.barn;ang=0}else if(r<.24){m=S.mill;type='mill'}else if(r<.27){m=S.house[(r*77|0)%4];ang=0}break;
+    case 6:if(r<.05){m=S.barn;ang=0}else if(r<.09){m=S.house[(r*77|0)%4];ang=0}break;
+    case 7:if(r<.3)m=S.josh;else if(r<.55)m=S.bush[(r*50|0)%2];break;
+    case 8:{let core=false;for(const k of CORES){const p=P(k[0],k[1]);if(Math.hypot(p[0]-x,p[1]-y)<k[2]){core=true;break}}
+     if(core){if(r<.85){m=S.tower[(r*40|0)%4];ang=0}}else if(r<.55){m=S.house[(r*77|0)%4];ang=0}else if(r<.7&&lat<34.6)m=S.palm[(r*20|0)%2];else if(r<.78)m=S.oak[(r*30|0)%3];break}
+   }
+   if(m)o={x,y,m,ang,type}}}
+ memo.set(key,o);return o}
+
+/* ---------- camera / state ---------- */
+let dpr=1,W=0,H=0,Cx=0,Cy=0,sheetH=170;
+const cam={x:0,y:0,z:10,r:0};
+let T={a:1,b:0,c:0,d:1,e:0,f:0},cosR=1,sinR=0;
+let dist=0,playing=true,si=0,dwellUntil=0,follow=true,chase=false,time=0,anim=null,scrubbing=false,cardStop=null;
+let live=null,liveMode=false,liveOff=0;
+const SPEEDS=[['1×',1.2],['4×',5],['16×',20]];
+const items=[],pinHits=[],clouds=[];
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr));sheetH=$('#sheet').offsetHeight+16;Cx=W/2;Cy=Math.max(H*.28,(H-sheetH)/2+28)}
+function computeT(){const zd=cam.z*dpr;cosR=Math.cos(cam.r);sinR=Math.sin(cam.r);const a=zd*cosR,b=zd*sinR,c=-zd*sinR,d=zd*cosR;T={a,b,c,d,e:Cx*dpr-(a*cam.x+c*cam.y),f:Cy*dpr-(b*cam.x+d*cam.y)}}
+function s2w(px,py){const dx=px-Cx,dy=py-Cy;return[cam.x+(cosR*dx+sinR*dy)/cam.z,cam.y+(-sinR*dx+cosR*dy)/cam.z]}
+const propScale=()=>clamp(.8+Math.log2(cam.z)*.55,.8,4.2);
+function minZ(){return Math.min(W/(WKM*1.02),(H-sheetH)/(HKM*1.02))*.9}
+function zoomAt(px,py,f){const w=s2w(px,py);cam.z=clamp(cam.z*f,minZ(),150);if(!follow){cam.x=w[0];cam.y=w[1];computeT();const w2=s2w(px,py);cam.x+=w[0]-w2[0];cam.y+=w[1]-w2[1]}}
+function fitView(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<N;i+=10){x0=Math.min(x0,RX[i]);x1=Math.max(x1,RX[i]);y0=Math.min(y0,RY[i]);y1=Math.max(y1,RY[i])}
+ const z=Math.min(W/((x1-x0)*1.25),(H-sheetH-70)/((y1-y0)*1.12));setFollow(false);anim={t:0,dur:1,f:{...cam},to:{x:(x0+x1)/2,y:(y0+y1)/2+6,z,r:0}}}
+
+/* ---------- drawing ---------- */
+function drawStack(m,sx,sy,s,ang,lift){const c=Math.cos(ang)*s,si2=Math.sin(ang)*s,hw=m.w/2,hd=m.d/2,sp=s*lift,L=m.L;for(let i=0;i<L.length;i++){const l=L[i];if(!l)continue;ctx.setTransform(c,si2,-si2,c,sx,sy-i*sp);ctx.drawImage(l,-hw,-hd)}}
+function routePath(i0,i1){ctx.beginPath();ctx.moveTo(RX[i0],RY[i0]);for(let i=i0+1;i<=i1;i++)ctx.lineTo(RX[i],RY[i])}
+const KCOL=['#4a4840','#1f9bb0','#7f9a24','#4a4840'];
+function drawRoute(){const z=cam.z;ctx.lineJoin=ctx.lineCap='round';
+ // bus to SF
+ const bp=proj(BUS);ctx.setLineDash([6/z,5/z]);ctx.strokeStyle='rgba(70,86,108,.85)';ctx.lineWidth=2/z;ctx.beginPath();bp.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.setLineDash([]);
+ if(z<14){ctx.strokeStyle='rgba(255,251,240,.92)';ctx.lineWidth=6.5/z;routePath(0,N-1);ctx.stroke();
+  for(const [k,a,b] of RUNS){ctx.strokeStyle=KCOL[k];ctx.lineWidth=3.4/z;routePath(a,b);ctx.stroke()}}
+ else{const rw=clamp(z*.11,3,10)/z;
+  for(const [k,a,b] of RUNS){if(k!==1&&k!==2)continue;ctx.strokeStyle=k===1?'rgba(31,155,176,.28)':'rgba(127,154,36,.3)';ctx.lineWidth=rw*5;routePath(a,b);ctx.stroke()}
+  routePath(0,N-1);ctx.strokeStyle='#9d927f';ctx.lineWidth=rw*1.7;ctx.stroke();
+  ctx.setLineDash([rw*.35,rw*.55]);ctx.lineCap='butt';ctx.strokeStyle='#6b5240';ctx.lineWidth=rw*1.45;ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='#d6d9de';ctx.lineWidth=rw*.95;ctx.stroke();ctx.strokeStyle='#8f8676';ctx.lineWidth=rw*.55;ctx.stroke();ctx.lineCap='round'}
+}
+function render(){
+ computeT();const z=cam.z,ps=propScale(),sD=ps*dpr;
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#1f2838';ctx.fillRect(0,0,cv.width,cv.height);
+ // diorama board edge
+ const BW=TW/TEX,BH=TH/TEX,cn=[[0,0],[BW,0],[BW,BH],[0,BH]].map(p=>[T.a*p[0]+T.c*p[1]+T.e,T.b*p[0]+T.d*p[1]+T.f]);
+ ctx.fillStyle='#4a3a2c';ctx.beginPath();cn.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]+12*dpr):ctx.moveTo(p[0],p[1]+12*dpr));ctx.closePath();ctx.fill();
+ ctx.setTransform(T.a,T.b,T.c,T.d,T.e,T.f);ctx.imageSmoothingEnabled=false;ctx.drawImage(tex,0,0,BW,BH);
+ // drifting cloud shadows
+ for(const c of clouds){const x=((c.x+time*.35)%(BW+60))-30;const g=ctx.createRadialGradient(x,c.y,0,x,c.y,c.r);g.addColorStop(0,'rgba(25,40,65,.13)');g.addColorStop(1,'rgba(25,40,65,0)');ctx.fillStyle=g;ctx.fillRect(x-c.r,c.y-c.r,c.r*2,c.r*2)}
+ drawRoute();
+ if(live&&live.trail.length>1){ctx.strokeStyle='rgba(47,158,95,.85)';ctx.lineWidth=2.2/z;ctx.setLineDash([3/z,4/z]);ctx.beginPath();live.trail.forEach((q,i)=>{const p=P(q[0],q[1]);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});ctx.stroke();ctx.setLineDash([])}
+ // gather objects
+ items.length=0;pinHits.length=0;
+ const mg=80,cs=[s2w(-mg,-mg),s2w(W+mg,-mg),s2w(-mg,H+mg*2),s2w(W+mg,H+mg*2)];
+ let x0=Math.min(...cs.map(p=>p[0])),x1=Math.max(...cs.map(p=>p[0])),y0=Math.min(...cs.map(p=>p[1])),y1=Math.max(...cs.map(p=>p[1]));
+ const push=(x,y,m,s,ang,lift,sh,extra)=>{const sx=T.a*x+T.c*y+T.e,sy=T.b*x+T.d*y+T.f;if(sx<-400||sx>cv.width+400||sy<-80||sy>cv.height+600)return null;const it={sx,sy,m,s,ang,lift,sh,a:1,ex:extra};items.push(it);return it};
+ for(const C of [24,12,6]){const sz=z*C;if(sz<36)continue;const cx0=Math.floor((x0-C)/C),cx1=Math.floor((x1+C)/C),cy0=Math.floor((y0-C)/C),cy1=Math.floor((y1+C)/C);if((cx1-cx0+1)*(cy1-cy0+1)>3000)continue;
+  for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){const o=mtnAt(C,cx,cy);if(!o)continue;const size=z*o.diam;if(size<24||size>1300)continue;const it=push(o.x,o.y,o.m,size*dpr/40,o.ang,.5*o.lift,0);if(it)it.a=clamp((size-24)/40,0,1)*clamp((1300-size)/400,0,1)}}
+ const TH2=12*ps;
+ for(const C of [8,4,2,1,.5,.25]){if(z*C<TH2)break;const cx0=Math.floor(x0/C),cx1=Math.floor(x1/C),cy0=Math.floor(y0/C),cy1=Math.floor(y1/C);if((cx1-cx0+1)*(cy1-cy0+1)>4000)continue;
+  for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){const o=propAt(C,cx,cy);if(!o)continue;
+   if(o.type==='wave'){const it=push(o.x,o.y,o.m,sD,o.ang,1,0,o);if(it)it.a=.25+.6*Math.max(0,Math.sin(time*1.5+o.ph));continue}
+   if(o.type==='boat'){push(o.x+Math.sin(time*.08+o.ph)*.4,o.y+Math.cos(time*.06+o.ph)*.3,o.m,sD,o.ang,1,1);continue}
+   if(routeDist(o.x,o.y)*z<9*ps)continue;
+   push(o.x,o.y,o.m,sD,o.ang,1,1,o.type==='mill'?o:null)}}
+ if(z>=3)for(const l of LIGHTS){const p=P(l[0],l[1]);push(p[0],p[1],S.light,sD,0,1,1)}
+ if(z>=2){const a=P(37.8085,-122.4755),b=P(37.83,-122.479),L=Math.hypot(b[0]-a[0],b[1]-a[1]),s=z*dpr*L/48;if(s>.25)push((a[0]+b[0])/2,(a[1]+b[1])/2,S.bridge,s,Math.atan2(b[1]-a[1],b[0]-a[0]),.8,1)}
+ const pinS=dpr*Math.max(1.1,ps*.85);
+ for(const s of [...STOPS,SFSTOP]){const h=s.h||0,off=8*ps/z,lx=Math.sin(h),ly=-Math.cos(h);
+  if(s.c!=='bus'&&z>=4)push(s.x+lx*off*1.3,s.y+ly*off*1.3,S.station,sD,h,1,1);
+  const px=s.x-lx*off*.6,py=s.y-ly*off*.6,it=push(px,py,S.pin[s.c==='bus'?1:0],pinS,0,1,1);
+  if(it){it.label=s;pinHits.push({s,x:it.sx/dpr,y:it.sy/dpr-6*pinS/dpr})}}
+ // the train
+ const nCars=z>6?5:3,LL=20*ps/z,CL=22*ps/z,gap=1.2*ps/z;let cpos=dist-LL/2;
+ const tp=at(cpos);if(z>=3){push(tp.x,tp.y,S.loco,sD,tp.h,1,1);cpos-=LL/2+gap+CL/2;
+ for(let k=0;k<nCars;k++){const p=at(cpos);push(p.x,p.y,S.car,sD,p.h,1,1);cpos-=CL+gap}}
+ // shadows then sorted stacks
+ items.sort((a,b)=>a.sy-b.sy);
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='rgba(28,38,30,.2)';ctx.beginPath();
+ for(const it of items){if(!it.sh)continue;const rx=Math.max(it.m.w,it.m.d)*it.s*.42,ry=rx*.42;ctx.moveTo(it.sx+rx+2*dpr,it.sy+2*dpr);ctx.ellipse(it.sx+2*dpr,it.sy+2*dpr,rx,ry,0,0,TAU)}ctx.fill();
+ for(const it of items){ctx.globalAlpha=it.a;drawStack(it.m,Math.round(it.sx),Math.round(it.sy),it.s,cam.r+it.ang,it.lift);
+  if(it.ex&&it.ex.type==='mill'){const top=it.m.h*it.s;ctx.globalAlpha=1;drawStack(S.blade,Math.round(it.sx),Math.round(it.sy-top),it.s,time*2.2+it.ex.x,1)}}
+ ctx.globalAlpha=1;ctx.setTransform(1,0,0,1,0,0);
+ // train beacon when zoomed out
+ const tsx=T.a*tp.x+T.c*tp.y+T.e,tsy=T.b*tp.x+T.d*tp.y+T.f;
+ if(z<5){const pr=(9+4*Math.sin(time*3))*dpr;ctx.strokeStyle='rgba(216,69,43,.9)';ctx.lineWidth=2.5*dpr;ctx.beginPath();ctx.arc(tsx,tsy-4*dpr,pr,0,TAU);ctx.stroke();ctx.fillStyle='#d8452b';ctx.beginPath();ctx.arc(tsx,tsy-4*dpr,3.5*dpr,0,TAU);ctx.fill()}
+ let lpx=0,lpy=0;if(live){const p=P(live.lat,live.lon);lpx=T.a*p[0]+T.c*p[1]+T.e;lpy=T.b*p[0]+T.d*p[1]+T.f;const pr=(8+5*Math.abs(Math.sin(time*2)))*dpr;ctx.fillStyle='rgba(47,158,95,.25)';ctx.beginPath();ctx.arc(lpx,lpy,pr,0,TAU);ctx.fill();ctx.fillStyle='#2f9e5f';ctx.strokeStyle='#fff';ctx.lineWidth=2*dpr;ctx.beginPath();ctx.arc(lpx,lpy,5*dpr,0,TAU);ctx.fill();ctx.stroke()}
+ // labels
+ const placed=[];ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineJoin='round';
+ const label=(text,x,y,font,fill,halo,alpha)=>{ctx.font=font;const w=ctx.measureText(text).width,r=[x-w/2-4*dpr,y-13*dpr,x+w/2+4*dpr,y+4*dpr];if(r[2]<0||r[0]>cv.width||r[3]<0||r[1]>cv.height)return;for(const q of placed)if(r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])return;placed.push(r);ctx.globalAlpha=alpha;ctx.lineWidth=3.5*dpr;ctx.strokeStyle=halo;ctx.strokeText(text,x,y);ctx.fillStyle=fill;ctx.fillText(text,x,y);ctx.globalAlpha=1};
+ if(live)label('Last ping',lpx,lpy-12*dpr,`600 ${12*dpr}px "Work Sans",system-ui,sans-serif`,'#1f6b40','rgba(255,250,238,.9)',.95);
+ const lab=items.filter(i=>i.label).sort((a,b)=>a.label.p-b.label.p);
+ for(const it of lab){const top=it.m.h*it.s*it.lift;label(it.label.n,it.sx,it.sy-top-6*dpr,`600 ${12*dpr}px "Pixelify Sans",system-ui,sans-serif`,'#2a2924','rgba(255,250,238,.88)',.92)}
+ for(const r of REGIONS){if(z<r[4]||z>r[5])continue;const p=P(r[1],r[2]),x=T.a*p[0]+T.c*p[1]+T.e,y=T.b*p[0]+T.d*p[1]+T.f,fade=clamp(Math.min((z-r[4])/(r[4]*.3+.3),(r[5]-z)/(r[5]*.25)),0,1);
+  if(r[3])label(r[0],x,y,`italic 500 ${13*dpr}px "Work Sans",system-ui,sans-serif`,'#e6f4f8','rgba(20,70,110,.45)',.8*fade);else label(r[0],x,y,`500 ${12.5*dpr}px "Work Sans",system-ui,sans-serif`,'#5a4a2e','rgba(255,248,230,.65)',.75*fade)}
+}
+
+/* ---------- loop ---------- */
+let last=0,hudT=0;
+function update(dt){
+ if(playing&&!scrubbing&&time>=dwellUntil){let nd=dist+SPEEDS[si][1]*dt;for(const s of STOPS){if(s.d>dist+.01&&s.d<=nd){nd=s.d;dwellUntil=time+1.4;break}}dist=Math.min(nd,TOTAL);if(dist>=TOTAL){playing=false;setPlay()}}
+ const tp=at(dist);
+ if(anim){anim.t+=dt/anim.dur;const t=Math.min(1,anim.t),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;cam.x=anim.f.x+(anim.to.x-anim.f.x)*e;cam.y=anim.f.y+(anim.to.y-anim.f.y)*e;cam.z=Math.exp(Math.log(anim.f.z)+(Math.log(anim.to.z)-Math.log(anim.f.z))*e);cam.r=anim.f.r+wrapA(anim.to.r-anim.f.r)*e;if(t>=1)anim=null}
+ else{if(follow){const k=1-Math.exp(-dt*6);cam.x+=(tp.x-cam.x)*k;cam.y+=(tp.y-cam.y)*k}
+  if(chase){cam.r+=wrapA(-Math.PI/2-tp.h-cam.r)*(1-Math.exp(-dt*2.2))}}
+ cam.x=clamp(cam.x,0,WKM);cam.y=clamp(cam.y,0,HKM);
+ if(time-hudT>.2){hudT=time;hud()}
+ $('#needle').style.transform=`rotate(${cam.r}rad)`;
+}
+function frame(now){const dt=last?Math.min(.05,(now-last)/1000):0;last=now;time+=dt;update(dt);render();requestAnimationFrame(frame)}
+
+/* ---------- HUD ---------- */
+const ICONS=['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2 19l6-9 4 5 3-3 7 7z"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><circle cx="17" cy="6" r="2.5"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21V7M12 11c-2-1-3-2.5-3-4.5 2 1 3 2.5 3 4.5zm0 0c2-1 3-2.5 3-4.5-2 1-3 2.5-3 4.5zM12 16c-2-1-3-2.5-3-4.5 2 1 3 2.5 3 4.5zm0 0c2-1 3-2.5 3-4.5-2 1-3 2.5-3 4.5z"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 21h18M5 21V10l5-3v14M10 21V4l6 3v14M16 21v-8l3 1.5V21"/></svg>'];
+const KLAB=['Into the hills','Along the beach','Through the plains','Through town'];
+let lastK=-1;
+function hud(){const i=clamp(Math.round(dist/STEP),0,N-1),k=RK[i];
+ if(k!==lastK){$('#kIcon').innerHTML=ICONS[k];$('#kIcon').dataset.k=k;lastK=k}
+ const nx=STOPS.find(s=>s.d>dist+.05);
+ if(dist>=TOTAL-.05){$('#kind').textContent='Arrived';$('#place').textContent='Emeryville';$('#nLab').textContent='Then';$('#nName').textContent='San Francisco';$('#nDist').textContent='by bus'}
+ else{const at0=STOPS.find(s=>Math.abs(s.d-dist)<.06);$('#kind').textContent=at0?'At the station':KLAB[k];$('#place').textContent=at0?at0.n:ZN[RN[i]];$('#nLab').textContent='Next stop';$('#nName').textContent=nx?nx.n:'';$('#nDist').textContent=nx?Math.max(1,Math.round((nx.d-dist)*.6214))+' mi':''}
+ liveTag();if(!scrubbing){const v=Math.round(dist/TOTAL*1000);scrub.value=v}scrub.style.setProperty('--p',(dist/TOTAL*100)+'%')}
+const scrub=$('#scrub');
+const PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg>';
+function setPlay(){$('#play').innerHTML=playing?PAUSE:PLAY;$('#play').setAttribute('aria-label',playing?'Pause':'Play')}
+function setFollow(v){follow=v;$('#follow').classList.toggle('on',v);$('#follow').setAttribute('aria-pressed',v);if(!v&&chase)setChase(false)}
+function setChase(v){chase=v;$('#chase').classList.toggle('on',v);$('#chase').setAttribute('aria-pressed',v);if(v&&!follow)setFollow(true);if(!v)anim={t:0,dur:.6,f:{...cam},to:{x:cam.x,y:cam.y,z:cam.z,r:0}};if(v)anim=null}
+$('#play').onclick=()=>{if(liveMode){setLiveMode(false)}if(dist>=TOTAL){dist=0;dwellUntil=0}playing=!playing;setPlay();if(playing&&!follow)setFollow(true)};
+$('#speed').onclick=()=>{si=(si+1)%SPEEDS.length;$('#speed').textContent=SPEEDS[si][0]};
+$('#follow').onclick=()=>{setFollow(!follow);if(follow&&cam.z<6)anim={t:0,dur:.9,f:{...cam},to:{...at(dist),z:18,r:cam.r}}};
+$('#chase').onclick=()=>setChase(!chase);
+$('#compass').onclick=()=>{if(chase)setChase(false);else anim={t:0,dur:.5,f:{...cam},to:{x:cam.x,y:cam.y,z:cam.z,r:0}}};
+$('#fit').onclick=fitView;
+scrub.addEventListener('input',()=>{if(liveMode)setLiveMode(false);scrubbing=true;dist=scrub.value/1000*TOTAL;dwellUntil=0;hud()});
+scrub.addEventListener('change',()=>{scrubbing=false});
+scrub.addEventListener('pointerup',()=>{scrubbing=false});
+$('#cClose').onclick=()=>{$('#card').hidden=true;cardStop=null};
+$('#cGo').onclick=()=>{if(!cardStop)return;if(liveMode)setLiveMode(false);dist=cardStop.d;dwellUntil=time+1;setFollow(true);$('#card').hidden=true};
+function openCard(s){cardStop=s;$('#cName').textContent=s.n;$('#cCode').textContent=s.c==='bus'?'Thruway bus connection':'Amtrak station · '+s.c;$('#cBlurb').textContent=s.b;$('#cGo').hidden=s.c==='bus';$('#card').hidden=false}
+
+/* ---------- gestures ---------- */
+const ptrs=new Map();let g0=null,tap=null,lastTap=0;
+const mid=()=>{const a=[...ptrs.values()];return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),a:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)}};
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});anim=null;
+ if(ptrs.size===1)tap={x:e.offsetX,y:e.offsetY,t:performance.now(),moved:false};else{tap=null;g0=mid()}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId),nx=e.offsetX,ny=e.offsetY;
+ if(ptrs.size===1){const dx=nx-p.x,dy=ny-p.y;if(tap&&Math.hypot(nx-tap.x,ny-tap.y)>7)tap.moved=true;if(!tap||tap.moved){if(follow&&(dx||dy))setFollow(false);cam.x-=(cosR*dx+sinR*dy)/cam.z;cam.y-=(-sinR*dx+cosR*dy)/cam.z}p.x=nx;p.y=ny}
+ else if(ptrs.size===2){p.x=nx;p.y=ny;const m=mid();if(g0&&g0.d>0){computeT();zoomAt(m.x,m.y,m.d/g0.d);const da=wrapA(m.a-g0.a);if(Math.abs(da)>.002){if(chase)setChase(false),anim=null;cam.r+=da}
+  if(!follow){cam.x-=(cosR*(m.x-g0.x)+sinR*(m.y-g0.y))/cam.z;cam.y-=(-sinR*(m.x-g0.x)+cosR*(m.y-g0.y))/cam.z}}g0=m}});
+const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+ if(tap&&!tap.moved&&ptrs.size===0&&performance.now()-tap.t<350){const now=performance.now();let hit=null,bd=30;for(const h of pinHits){const d=Math.hypot(h.x-tap.x,h.y-tap.y);if(d<bd){bd=d;hit=h.s}}
+  if(hit)openCard(hit);else if(now-lastTap<300){computeT();zoomAt(tap.x,tap.y,2);lastTap=0}else{lastTap=now;if(!$('#card').hidden){$('#card').hidden=true}}}
+ if(ptrs.size<2)g0=null;if(ptrs.size===1){const p=[...ptrs.values()][0];tap=null;p.x=p.x;}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();computeT();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
+
+/* ---------- live pings ---------- */
+function snap(lat,lon){const p=P(lat,lon);let bi=0,bd=1e18;for(let i=0;i<N;i++){const d=(RX[i]-p[0])**2+(RY[i]-p[1])**2;if(d<bd){bd=d;bi=i}}return{d:rdAt(bi),off:Math.sqrt(bd)}}
+function liveTag(){const el=$('#liveTag');if(!live){el.textContent='Simulated ride';return}
+ const mins=Math.max(0,Math.round((Date.now()-live.t)/60000)),ago=mins<1?'just now':mins<60?mins+' min ago':mins<1440?Math.round(mins/60)+' hr ago':Math.round(mins/1440)+' d ago';
+ const tm=new Date(live.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ el.textContent=(liveMode?'Live · pinged ':'Simulating · last ping ')+tm+' ('+ago+')'+(liveOff>8?' · '+Math.round(liveOff*.6214)+' mi from the line':'')}
+function setLiveMode(v){liveMode=!!(v&&live);$('#liveBtn').classList.toggle('on',liveMode);$('#liveBtn').setAttribute('aria-pressed',liveMode);
+ if(liveMode){const sn=snap(live.lat,live.lon);dist=sn.d;liveOff=sn.off;playing=false;setPlay();setFollow(true);hud()}liveTag()}
+$('#liveBtn').onclick=()=>setLiveMode(!liveMode);
+let liveFirst=true;
+function applyLive(d){if(!d)return;const lat=+d.lat,lon=+d.lon,t=+d.t;if(!isFinite(lat)||!isFinite(lon))return;
+ const trail=Array.isArray(d.trail)?d.trail.filter(q=>Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1])).slice(-300).map(q=>[+q[0],+q[1]]):[];
+ const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};liveOff=snap(lat,lon).off;$('#liveBtn').hidden=false;
+ if(liveFirst||liveMode||prevT!==live.t)setLiveMode(true);liveFirst=false;liveTag()}
+// On GitHub Pages: poll live.json through the GitHub API (no CDN cache), falling back to the site copy.
+const LIVE_URLS=['https://api.github.com/repos/sol-et-stellae/coast-starlight/contents/live.json?ref=main','live.json'];
+async function pollLive(){for(const u of LIVE_URLS){try{const r=await fetch(u+(u.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store',headers:u.startsWith('https://api.github.com')?{Accept:'application/vnd.github.raw+json'}:{}});if(!r.ok)continue;applyLive(await r.json());break}catch(e){}}}
+async function initLive(){
+ if(location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){pollLive();setInterval(()=>{if(!document.hidden)pollLive()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollLive()});return}
+ let c=null;for(let i=0;i<60&&!(c=window.claude);i++)await new Promise(r=>setTimeout(r,100));
+ if(!c||typeof c.use!=='function')return;let db=null;try{db=await c.use('db')}catch(e){return}if(!db)return;
+ try{db.doc('trip/live').onSnapshot(sn=>{if(sn.exists)applyLive(sn.data())},()=>{})}catch(e){}}
+/* ---------- external hook ---------- */
+window.coastStarlight={setPosition(lat,lon){const p=P(lat,lon);let bi=0,bd=1e18;for(let i=0;i<N;i++){const d=(RX[i]-p[0])**2+(RY[i]-p[1])**2;if(d<bd){bd=d;bi=i}}dist=rdAt(bi);playing=false;setPlay();hud();return{km:dist,offRouteKm:Math.sqrt(bd)}}};
+
+/* ---------- boot ---------- */
+async function boot(){
+ try{
+  resize();new ResizeObserver(resize).observe(cv);
+  lmsg.textContent='Laying track…';await pause();buildRoute();
+  lmsg.textContent='Shaping the coast…';await pause();buildMask();
+  lmsg.textContent='Measuring the tide…';await pause();DL=chamfer(1);DO=chamfer(0);
+  lmsg.textContent='Raising the mountains…';await pause();buildGrid();
+  lmsg.textContent='Painting the fields…';await pause();buildTexture();
+  lmsg.textContent='Coupling the cars…';await pause();placeStops();classify();buildSprites();
+  for(let i=0;i<10;i++)clouds.push({x:h2(i,1)*WKM,y:h2(i,2)*HKM,r:10+h2(i,3)*16});
+  $('#ticks').innerHTML=STOPS.map(s=>`<i style="left:${(s.d/TOTAL*100).toFixed(2)}%"></i>`).join('');
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)playing=false;
+  setPlay();const t0=at(0);cam.x=t0.x;cam.y=t0.y;cam.z=16;resize();hud();
+  $('#loading').classList.add('done');requestAnimationFrame(frame);initLive();
+ }catch(err){lmsg.textContent='Something went wrong drawing the map: '+err.message;console.error(err)}
+}
+boot();
+}
+</script>
+</body>
+</html>
