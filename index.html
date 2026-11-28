@@ -632,7 +632,7 @@ function drawOutside(tp,SK,tun){
  const Wd=sc.width,Hd=sc.height,hz=cyp+Fp*Math.tan(pitchD);
  const g=sg.createLinearGradient(0,hz-Hd*.8,0,hz);g.addColorStop(0,rgbA(SK.top));g.addColorStop(1,rgbA(SK.hor));sg.fillStyle=g;sg.fillRect(0,0,Wd,Hd);
  if(tun){sg.fillStyle='#0c0c0e';sg.fillRect(0,0,Wd,Hd);return}
- const sr=365+40,ss=1020;if(SK.m>sr-20&&SK.m<ss+10){const fr=(SK.m-sr)/(ss-sr),el=33*Math.sin(Math.PI*clamp(fr,0,1))*Math.PI/180,bz=(120+120*fr)*Math.PI/180;
+ const sr=365+40,ss=1020;let sunX=0,sunY=0,sunK=0;if(SK.m>sr-20&&SK.m<ss+10){const fr=(SK.m-sr)/(ss-sr),el=33*Math.sin(Math.PI*clamp(fr,0,1))*Math.PI/180,bz=(120+120*fr)*Math.PI/180;sunX=Math.sin(bz);sunY=-Math.cos(bz);sunK=clamp(1.2-el*2.2,.35,1);
   const c=worldToCar(tp,tp.x+Math.sin(bz),tp.y-Math.cos(bz)),L=Math.hypot(c[0],c[1]),pt=scr(c[0]/L*1e5,c[1]/L*1e5,Math.tan(el)*1e5);
   if(pt){const gr=sg.createRadialGradient(pt[0],pt[1],0,pt[0],pt[1],Fp*.35);gr.addColorStop(0,'rgba(255,244,214,.95)');gr.addColorStop(.06,'rgba(255,236,190,.8)');gr.addColorStop(1,'rgba(255,220,170,0)');sg.fillStyle=gr;sg.fillRect(pt[0]-Fp*.35,pt[1]-Fp*.35,Fp*.7,Fp*.7)}}
  for(let k=0;k<9;k++){const bz=k*.7+.3,el=(6+h2(k,4)*9)*Math.PI/180,c=worldToCar(tp,tp.x+Math.sin(bz),tp.y-Math.cos(bz)),L=Math.hypot(c[0],c[1]),pt=scr(c[0]/L*1e5,c[1]/L*1e5,Math.tan(el)*1e5);
@@ -643,9 +643,12 @@ function drawOutside(tp,SK,tun){
   for(let k=0;k<NDS;k++){const D=DS[k],px=tp.x+wx*D,py=tp.y+wy*D;let h,r,gg,b,urb=false;
    if(px<0||py<0||px>=WKM||py>=HKM){if(px<0||py>=HKM){h=0;r=40;gg=112;b=170}else{h=hTs+30;r=200;gg=172;b=104}}
    else{const t=ti(px,py),c=D<.03?CLS[t]:CLS0[t];
-    if(c!==1){h=0;const dl=DL[t]/12;if(dl<.04+.018*Math.sin(time*1.3+D*40)){r=236;gg=246;b=243}else if(dl<.35){r=88;gg=190;b=200}else if(dl<2){r=58;gg=150;b=196}else{r=40;gg=112;b=170}if(c===2){r*=.88;gg*=.95}}
+    if(c!==1){h=0;const dl=DL[t]/12,lonW=LON0+px/KX,rocky=lonW>-120.45&&lonW<-119.28&&c===0;
+     if(rocky&&dl<.025){r=96;gg=90;b=80}else if(dl<.04+.018*Math.sin(time*1.3+D*40)){r=236;gg=246;b=243}else if(dl<.35){r=88;gg=176;b=196;if(c===0&&((dl*14-time*.22)%1+1)%1<.13){r=226;gg=240;b=238}}else if(dl<2){r=58;gg=146;b=192}else{r=40;gg=112;b=170}if(c===2){r*=.88;gg*=.95}
+     if(sunK&&c===0&&dl>=.025){const dt2=wx*sunX+wy*sunY;if(dt2>.86){const g2=((dt2-.86)/.14)**2*sunK*(h2((D*60+time*4)|0,ci*7+k)>.35?1:.45);r+=(255-r)*g2;gg+=(244-gg)*g2;b+=(214-b)*g2}}}
     else{const g0=gi(px,py);h=bil(ELEV,px,py)*1300;urb=BIO[g0]===8;const lat=LAT0-py/KY,lon=LON0+px/KX;if(lat<34.1&&lon>-120.5&&lon<-119.3)h=120+vn(px/2.5,py/2.5)*620;else if(h>260)h+=(vn(px*.9+7,py*.9)-.5)*h*.55+(vn(px*2.7,py*2.7)-.5)*h*.2;
-     const o=t*4;r=TEXD[o];gg=TEXD[o+1];b=TEXD[o+2];if(D<.0065){r=141;gg=132;b=118}else if(CLS[t]===1&&(DO[t]/12<.06||CLS0[t]!==1)){r=232;gg=214;b=166}
+     const o=t*4;r=TEXD[o];gg=TEXD[o+1];b=TEXD[o+2];if(D<.0065){r=141;gg=132;b=118}else if(lon>-120.45&&lon<-119.28&&!urb&&DO[t]/12<.8){const n3=h2(px*900|0,py*900|0);r=n3<.3?84:n3>.85?150:112;gg=n3<.3?108:n3>.85?140:136;b=n3<.3?60:n3>.85?88:74}
+     else if(CLS[t]===1&&(DO[t]/12<.06||CLS0[t]!==1)){if(lon>-120.45&&lon<-119.28){const n3=h2(px*900|0,py*900|0);r=n3<.3?84:112;gg=n3<.3?108:136;b=n3<.3?60:74}else{r=232;gg=214;b=166}}
      if(D<2.2)h=hTs+(h-hTs)*clamp((D-.12)/2.08,0,1)}}
    const c=toCam(ax*D*1000,ay*D*1000,h-hTs-2.6);if(c[2]<NEAR){OCC[ci*NDS+k]=yb;continue}
    const sy=cyp-Fp*c[1]/c[2];
@@ -656,8 +659,9 @@ function drawOutside(tp,SK,tun){
 function occAt(sx,Dkm){const ci=clamp((sx/OSTEP)|0,0,(OCC.length/NDS|0)-1);let k=0;while(k<NDS-1&&DS[k+1]<Dkm)k++;return OCC[ci*NDS+k]}
 
 /* scenery spawned along the track, deterministic per 8 m step */
-function pickObj(px,py,r,s){if(px<0||py<0||px>=WKM||py>=HKM)return null;const t=ti(px,py);if(CLS0[t]!==1)return CLS[t]===1?{t:'dune',h:1.6}:null;
+function pickObj(px,py,r,s){if(px<0||py<0||px>=WKM||py>=HKM)return null;const t=ti(px,py),lonO=LON0+px/KX,scrub=lonO>-120.45&&lonO<-119.28;if(CLS0[t]!==1)return CLS[t]===1?(scrub?(r<.7?{t:'bush',h:1+r*1.4}:{t:'rock',h:.8+r}):{t:'dune',h:1.6}):null;
  const g0=gi(px,py),b=BIO[g0],e=ELEV[g0],doc=DO[t]/12,lat=LAT0-py/KY;
+ if(doc<.8&&scrub&&b!==8)return r<.6?{t:'bush',h:1.1+r*1.5}:r<.75?{t:'rock',h:.8+r*1.5}:{t:'palm',h:9+r*12};
  if(doc<.1)return lat<35.3?(r<.55?{t:'palm',h:9+r*12}:{t:'dune',h:2}):{t:'cypress',h:7+r*6};
  switch(b){
   case 8:{let core=false;for(const k of CORES){const p=P(k[0],k[1]);if(Math.hypot(p[0]-px,p[1]-py)<k[2]){core=true;break}}
