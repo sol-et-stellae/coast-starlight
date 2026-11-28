@@ -608,8 +608,8 @@ function buildCar(){
  for(const s2 of [-1,1]){const y=s2*WY,n=[0,-s2,0],W4=(xa,xb,za,zb,yy=y)=>[[xa,yy,za],[xb,yy,za],[xb,yy,zb],[xa,yy,zb]];
   Q(SHELL,W4(X0,X1,0,.78),'#d6d3cb',n);Q(SHELL,W4(X0,X1,0,.14,y-s2*.003),'#a3a8b0',n);Q(SHELL,W4(X0,X1,1.62,ZC),'#e2dfd7',n);
   let prev=X0;for(const xw of WX){Q(SHELL,W4(prev,xw-.6,.78,1.62),'#e2dfd7',n);prev=xw+.6}Q(SHELL,W4(prev,X1,.78,1.62),'#e2dfd7',n);
-  for(const xw of WX)Q(SHELL,W4(xw-.6,xw+.6,.78,1.62,y+s2*.002),'glass',n,'glass');
-  for(const xw of WX)for(const [a,b] of [[xw+.5,xw+.68],[xw+.92,xw+1.1]])Q(INNER,W4(a,b,.7,1.68,y-s2*.05),'#2e3d66',n,'curtain');
+  for(const xw of WX){Q(SHELL,W4(xw-.6,xw+.6,.78,1.62,y+s2*.002),'glass',n,'glass');Q(SHELL,W4(xw-.035,xw+.035,.78,1.62,y-s2*.004),'#2a2c30',n);for(const c of [xw-.32,xw+.3])Q(SHELL,W4(c-.1,c+.1,1.5,1.57,y-s2*.006),'#e2782c',n)}
+  for(const xw of WX)for(const [a,b] of [[xw+.46,xw+.7],[xw+.9,xw+1.14]])Q(INNER,W4(a,b,.66,1.7,y-s2*.06),'#1e2438',n,'curtain');
   for(let x=X0;x<X1;x+=1.05){const xb=Math.min(X1,x+1.05);Q(INNER,[[x,s2*.8,1.86],[xb,s2*.8,1.86],[xb,y,1.86],[x,y,1.86]],'#a2a8ae',[0,0,-1]);Q(INNER,[[x,s2*.8,1.866],[xb,s2*.8,1.866],[xb,y,1.866],[x,y,1.866]],'#8a9096',[0,0,1]);
    Q(INNER,W4(x,xb,1.8,1.93,s2*.8),'#cdd1d5',[0,-s2,0]);Q(INNER,[[x,s2*.92,1.856],[xb,s2*.92,1.856],[xb,s2,1.856],[x,s2,1.856]],'#f4efdc',[0,0,-1])}}
  for(let j=-7;j<=10;j++){const xr=-.45+1.25*j;if(xr-.2<X0||xr+.5>X1)continue;
@@ -647,21 +647,25 @@ function drawOutside(tp,SK,tun){
      if(rocky&&dl<.025){r=96;gg=90;b=80}else if(dl<.04+.018*Math.sin(time*1.3+D*40)){r=236;gg=246;b=243}else if(dl<.35){r=88;gg=176;b=196;if(c===0&&((dl*14-time*.22)%1+1)%1<.13){r=226;gg=240;b=238}}else if(dl<2){r=58;gg=146;b=192}else{r=40;gg=112;b=170}if(c===2){r*=.88;gg*=.95}
      if(sunK&&c===0&&dl>=.025){const dt2=wx*sunX+wy*sunY;if(dt2>.86){const g2=((dt2-.86)/.14)**2*sunK*(h2((D*60+time*4)|0,ci*7+k)>.35?1:.45);r+=(255-r)*g2;gg+=(244-gg)*g2;b+=(214-b)*g2}}}
     else{const g0=gi(px,py);h=bil(ELEV,px,py)*1300;urb=BIO[g0]===8;const lat=LAT0-py/KY,lon=LON0+px/KX;if(lat<34.1&&lon>-120.5&&lon<-119.3)h=120+vn(px/2.5,py/2.5)*620;else if(h>260)h+=(vn(px*.9+7,py*.9)-.5)*h*.55+(vn(px*2.7,py*2.7)-.5)*h*.2;
-     const o=t*4;r=TEXD[o];gg=TEXD[o+1];b=TEXD[o+2];if(D<.0065){r=141;gg=132;b=118}else if(lon>-120.45&&lon<-119.28&&!urb&&DO[t]/12<.8){const n3=h2(px*900|0,py*900|0);r=n3<.3?84:n3>.85?150:112;gg=n3<.3?108:n3>.85?140:136;b=n3<.3?60:n3>.85?88:74}
+     const o=t*4;r=TEXD[o];gg=TEXD[o+1];b=TEXD[o+2];if(D<.0065){r=141;gg=132;b=118}else if(rockyLon(lon)&&!urb&&DO[t]/12<.8){const n3=vn(px*28+3,py*28)*.75+vn(px*90,py*90+5)*.25;if(DO[t]/12<.12||CLS0[t]!==1){r=n3<.3?84:n3>.85?150:112;gg=n3<.3?108:n3>.85?140:136;b=n3<.3?60:n3>.85?88:74}else{r=n3<.32?92:n3>.8?170:200;gg=n3<.32?112:n3>.8?150:178;b=n3<.32?64:n3>.8?104:122}}
      else if(CLS[t]===1&&(DO[t]/12<.06||CLS0[t]!==1)){if(lon>-120.45&&lon<-119.28){const n3=h2(px*900|0,py*900|0);r=n3<.3?84:112;gg=n3<.3?108:136;b=n3<.3?60:74}else{r=232;gg=214;b=166}}
-     if(D<2.2)h=hTs+(h-hTs)*clamp((D-.12)/2.08,0,1)}}
+     if(D<2.2)h=hTs+(h-hTs)*clamp((D-.12)/2.08,0,1);if(D>.008)h=coastH(px,py,h)}}
    const c=toCam(ax*D*1000,ay*D*1000,h-hTs-2.6);if(c[2]<NEAR){OCC[ci*NDS+k]=yb;continue}
    const sy=cyp-Fp*c[1]/c[2];
    if(sy<yb){const z=1-Math.exp(-D/30);sg.fillStyle=`rgb(${(r*lit+(hr[0]-r*lit)*z)|0},${(gg*lit+(hr[1]-gg*lit)*z)|0},${(b*lit+(hr[2]-b*lit)*z)|0})`;sg.fillRect(sx0,sy,OSTEP,yb-sy+1);
     if(urb&&lit<.55&&h2(px*800|0,py*800|0)<.35){sg.fillStyle='#ffd47a';sg.fillRect(sx0+1,sy+1,1.5,1.5)}yb=sy}
    OCC[ci*NDS+k]=yb}}
 }
+const rockyLon=lon=>lon>-120.45&&lon<-119.28;
+let docT=1;
+function coastH(px,py,h){if(px<0||py<0||px>=WKM||py>=HKM)return h;const t=ti(px,py);if(CLS0[t]!==1||!rockyLon(LON0+px/KX))return h;const dk=DO[t]/12;
+ if(dk<docT)return hTs*clamp(dk/Math.max(docT,.05),0,1);return h+clamp(dk-docT-.03,0,2)*130*(.6+.8*vn(px*3,py*3))}
 function occAt(sx,Dkm){const ci=clamp((sx/OSTEP)|0,0,(OCC.length/NDS|0)-1);let k=0;while(k<NDS-1&&DS[k+1]<Dkm)k++;return OCC[ci*NDS+k]}
 
 /* scenery spawned along the track, deterministic per 8 m step */
 function pickObj(px,py,r,s){if(px<0||py<0||px>=WKM||py>=HKM)return null;const t=ti(px,py),lonO=LON0+px/KX,scrub=lonO>-120.45&&lonO<-119.28;if(CLS0[t]!==1)return CLS[t]===1?(scrub?(r<.7?{t:'bush',h:1+r*1.4}:{t:'rock',h:.8+r}):{t:'dune',h:1.6}):null;
  const g0=gi(px,py),b=BIO[g0],e=ELEV[g0],doc=DO[t]/12,lat=LAT0-py/KY;
- if(doc<.8&&scrub&&b!==8)return r<.6?{t:'bush',h:1.1+r*1.5}:r<.75?{t:'rock',h:.8+r*1.5}:{t:'palm',h:9+r*12};
+ if(doc<.8&&scrub&&b!==8)return r<.8?{t:'bush',h:1.1+r*1.8}:r<.92?{t:'rock',h:.8+r*1.5}:{t:'oak',h:5+r*4};
  if(doc<.1)return lat<35.3?(r<.55?{t:'palm',h:9+r*12}:{t:'dune',h:2}):{t:'cypress',h:7+r*6};
  switch(b){
   case 8:{let core=false;for(const k of CORES){const p=P(k[0],k[1]);if(Math.hypot(p[0]-px,p[1]-py)<k[2]){core=true;break}}
@@ -677,11 +681,11 @@ function genStep(i){const s=i*STEPM;if(s>TOTAL||s<0)return;const tp=at(s),nx=-Ma
  let nearSt=null;for(const st of STOPS)if(Math.abs(st.d-s)<.17){nearSt=st;break}
  if(nearSt){if(i%3===0)objs.push({s,y:2.2,t:'plat'});if(i%8===0)objs.push({s,y:6.5,t:'sign',txt:nearSt.n});if(i===Math.round(nearSt.d/STEPM))objs.push({s,y:24,t:'depot',h:7})}
  else if(i%6===0)objs.push({s,y:5.2,t:'pole',h:9});
- const B=[[7,30,.5],[30,90,.38],[90,260,.32],[260,700,.24]];
- for(let bi=0;bi<B.length;bi++)for(const side of [-1,1]){const r=h2(i*4+bi,side>0?11:23);if(r>B[bi][2])continue;
+ const B=[[7,30,.5],[30,90,.38],[90,260,.32],[260,700,.24]],scrubHere=rockyLon(LON0+tp.x/KX);
+ for(let bi=0;bi<B.length;bi++)for(const side of [-1,1]){const r=h2(i*4+bi,side>0?11:23);if(r>B[bi][2]*(scrubHere&&bi<2?1.7:1))continue;
   const y=side*(B[bi][0]+(B[bi][1]-B[bi][0])*h2(i,bi*7+side+50));if(nearSt&&side>0&&y<40)continue;
   const px=tp.x+nx*y/1000,py=tp.y+ny*y/1000,o=pickObj(px,py,h2(i*3+bi,side+91),s);if(!o)continue;
-  const g0=gi(px,py);o.s=s;o.y=y;o.hm=ELEV[g0]*1300;o.v=h2(i,bi+side*3);objs.push(o)}}
+  const g0=gi(px,py);o.s=s;o.y=y;o.hm=ELEV[g0]*1300;o.px=px;o.py=py;o.v=h2(i,bi+side*3);objs.push(o)}}
 function spawn(){const ahead=Math.min(TOTAL,dist+.75),behind=dist-.08;
  if(spawnS<0||spawnS>ahead+.5||spawnS<behind-1){objs.length=0;spawnS=Math.max(0,Math.floor(behind/STEPM))*STEPM}
  let k=0;for(let i=0;i<objs.length;i++)if(objs[i].s>behind)objs[k++]=objs[i];objs.length=k;
@@ -761,7 +765,7 @@ function renderSeat(dt){
  if(!dragging){if(yawTo!==null){yaw+=(yawTo-yaw)*Math.min(1,dt*5);if(Math.abs(yawTo-yaw)<.003)yawTo=null}else{yaw=clamp(yaw+yawV,-2.5,2.5);pitch=clamp(pitch+pitchV,-.75,.55)}yawV*=.9;pitchV*=.9}
  pitchD=pitch-1.05*k;eZ=1.22+.85*k;
  Fp=Math.max(Wd*.5,Hd*.36);cxp=Wd/2;cyp=Hd*.46;cY=Math.cos(yaw);sY=Math.sin(yaw);cP=Math.cos(pitchD);sP=Math.sin(pitchD);
- const tp=at(dist),t0=ti(tp.x,tp.y);let hT=ELEV[gi(tp.x,tp.y)]*1300;const doc=DO[t0]/12;if(doc<1.5)hT=Math.min(hT,6+doc*25);hTs=hTs<0?hT:hTs+(hT-hTs)*Math.min(1,dt*.8);
+ const tp=at(dist),t0=ti(tp.x,tp.y);let hT=ELEV[gi(tp.x,tp.y)]*1300;const doc=DO[t0]/12;docT=doc;if(doc<1.5)hT=rockyLon(LON0+tp.x/KX)?20:Math.min(hT,6+doc*25);hTs=hTs<0?hT:hTs+(hT-hTs)*Math.min(1,dt*.8);
  skyNow=skyAt(liveMode&&live?ptNow():schedAt(dist));const tun=TUNS.some(t=>dist>=t[0]&&dist<=t[1]);LIT=tun?1:skyNow.lit;
  drawOutside(tp,skyNow,tun);
  if(tun){LIT=1;for(let q=Math.ceil((dist-.01)/.03);q<=Math.floor((dist+.3)/.03);q++){for(const yy of [-2.4,2.4]){const B=scr((q*.03-dist)*1000,yy,.3);if(!B)continue;const r=Math.max(1.5,B[2]*.25);sg.fillStyle='rgba(255,210,120,.95)';sg.beginPath();sg.arc(B[0],B[1],r,0,TAU);sg.fill()}}}
@@ -773,7 +777,7 @@ function renderSeat(dt){
    for(let q=Math.ceil((dist-.02)/spc);q<=Math.floor((dist+.12)/spc);q++){const x=(q*spc-dist)*1000,pq=projPoly([[x,side*6,-2.6],[x+.6,side*6,-2.6],[x+.6,side*170,-2.6],[x,side*170,-2.6]]);if(pq){pathS(pq.s);sg.fill()}}}
   // objects
   spawn();const list=[];
-  for(const o of objs){const x=(o.s-dist)*1000,D=Math.hypot(x,o.y)/1000,hm=o.hm===undefined?hTs:o.hm,h=D<2.2?hTs+(hm-hTs)*clamp((D-.12)/2.08,0,1):hm;const c=toCam(x,o.y,0);if(c[2]<NEAR-1)continue;list.push([c[2],o,x,o.y,h-hTs-2.6,0])}
+  for(const o of objs){const x=(o.s-dist)*1000,D=Math.hypot(x,o.y)/1000,hm=o.hm===undefined?hTs:o.hm,h0=D<2.2?hTs+(hm-hTs)*clamp((D-.12)/2.08,0,1):hm,h=o.px===undefined?h0:coastH(o.px,o.py,h0);const c=toCam(x,o.y,0);if(c[2]<NEAR-1)continue;list.push([c[2],o,x,o.y,h-hTs-2.6,0])}
   for(const o of LM){const c=worldToCar(tp,o.x,o.y),D=Math.hypot(c[0],c[1])/1000;if(D>40||D<.05)continue;const t=ti(o.x,o.y),hm=CLS[t]===1?ELEV[gi(o.x,o.y)]*1300:0;const cc=toCam(c[0],c[1],0);if(cc[2]<1)continue;list.push([cc[2],o,c[0],c[1],hm-hTs-2.6,D])}
   list.sort((a,b)=>b[0]-a[0]);for(const it of list){if(it[5])drawLM(it[1],it[2],it[3],it[4],it[5]);else drawObj(it[1],it[2],it[3],it[4])}
  }
