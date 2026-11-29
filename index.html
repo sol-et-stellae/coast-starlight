@@ -558,7 +558,7 @@ async function initLive(){
  try{db.doc('trip/live').onSnapshot(sn=>{if(sn.exists)applyLive(sn.data())},()=>{})}catch(e){}}
 /* trip clock: where you actually were, and when (from pings) */
 // Stretches where cell service is likely weak or missing (a guess from terrain and distance from Hwy 101, not carrier maps)
-const DEAD=[[35.30,-120.645,35.39,-120.61,'Cuesta Grade · spotty'],[35.75,-120.70,36.21,-121.13,'Likely no signal'],[36.905,-121.68,36.93,-121.585,'Pajaro Gap · spotty']];
+const DEAD=[[35.30,-120.645,35.39,-120.61,'Cuesta Grade · spotty'],[36.905,-121.68,36.93,-121.585,'Pajaro Gap · spotty']];
 let DEADR=[];function buildDead(){DEADR=DEAD.map(z=>{const a=snap(z[0],z[1]).d,b=snap(z[2],z[3]).d;return{d0:Math.min(a,b),d1:Math.max(a,b),t:z[4]}})}
 let TL=[];
 function buildTL(){TL=[];if(!live)return;const pts=live.trail.filter(q=>isFinite(q[2])&&q[2]>0).map(q=>{const sn=snap(q[0],q[1]);return sn.off<5?{d:sn.d,m:ptMin(q[2]),t:q[2]}:null}).filter(Boolean).sort((a,b)=>a.t-b.t);
