@@ -546,7 +546,7 @@ $('#liveBtn').onclick=()=>setLiveMode(!liveMode);
 let liveFirst=true;
 function applyLive(d){if(!d)return;const lat=+d.lat,lon=+d.lon,t=+d.t;if(!isFinite(lat)||!isFinite(lon))return;
  const trail=Array.isArray(d.trail)?d.trail.filter(q=>Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1])).slice(-300).map(q=>[+q[0],+q[1],+q[2]]):[];
- const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};const sn0=snap(lat,lon);liveOff=sn0.off;live.d=sn0.d;live.off=sn0.off;live.hold=d.hold===true;live.mph=typeof d.mph==='number'&&d.mph>0&&d.mph<130?d.mph:0;live.note=typeof d.note==='string'?d.note.slice(0,60):'';live.tp=ptMin(live.t);buildTL();live.late=Math.max(0,live.tp-schedAt(live.d));$('#liveBtn').hidden=false;
+ const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};const sn0=snap(lat,lon);liveOff=sn0.off;live.d=sn0.d;live.off=sn0.off;live.hold=d.hold===true;live.mph=typeof d.mph==='number'&&d.mph>0&&d.mph<130?d.mph:0;live.note=typeof d.note==='string'?d.note.slice(0,60):'';{const t0=live.trail.find(q=>isFinite(q[2])&&q[2]>0);tripDay=ptDay(t0?t0[2]:live.t)}live.tp=ptRel(live.t);buildTL();live.late=Math.max(0,live.tp-schedAt(live.d));$('#liveBtn').hidden=false;
  if(liveFirst||liveMode||prevT!==live.t)setLiveMode(true);liveFirst=false;liveTag()}
 // On GitHub Pages: poll live.json through the GitHub API (no CDN cache), falling back to the site copy.
 const LIVE_URLS=['https://api.github.com/repos/sol-et-stellae/coast-starlight/contents/live.json?ref=main','live.json'];
@@ -561,7 +561,7 @@ async function initLive(){
 const DEAD=[[35.30,-120.645,35.39,-120.61,'Cuesta Grade · spotty'],[36.905,-121.68,36.93,-121.585,'Pajaro Gap · spotty']];
 let DEADR=[];function buildDead(){DEADR=DEAD.map(z=>{const a=snap(z[0],z[1]).d,b=snap(z[2],z[3]).d;return{d0:Math.min(a,b),d1:Math.max(a,b),t:z[4]}})}
 let TL=[];
-function buildTL(){TL=[];if(!live)return;const pts=live.trail.filter(q=>isFinite(q[2])&&q[2]>0).map(q=>{const sn=snap(q[0],q[1]);return sn.off<5?{d:sn.d,m:ptMin(q[2]),t:q[2]}:null}).filter(Boolean).sort((a,b)=>a.t-b.t);
+function buildTL(){TL=[];if(!live)return;const pts=live.trail.filter(q=>isFinite(q[2])&&q[2]>0).map(q=>{const sn=snap(q[0],q[1]);return sn.off<5?{d:sn.d,m:ptRel(q[2]),t:q[2]}:null}).filter(Boolean).sort((a,b)=>a.t-b.t);
  for(const p of pts){if(TL.length&&p.d<=TL[TL.length-1].d+.05){TL[TL.length-1]={d:Math.max(TL[TL.length-1].d,p.d),m:p.m,t:p.t};continue}TL.push(p)}}
 function tripMin(d){if(!TL.length)return schedAt(d);const a=TL[0],z=TL[TL.length-1];
  if(d<=a.d)return a.m-(schedAt(a.d)-schedAt(d));
@@ -580,6 +580,9 @@ function schedAt(d){if(d<=SD[0][0])return SD[0][1];for(let i=0;i<SD.length-1;i++
 function distAtSched(m){if(m<=SD[0][1])return SD[0][0];for(let i=0;i<SD.length-1;i++)if(m<=SD[i+1][1]){const a=SD[i],b=SD[i+1];return b[1]===a[1]?b[0]:a[0]+(b[0]-a[0])*(m-a[1])/(b[1]-a[1])}return TOTAL}
 const PTF=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'});
 function ptMin(ms){let h=0,m=0,s=0;for(const q of PTF.formatToParts(new Date(ms))){if(q.type==='hour')h=(+q.value)%24;else if(q.type==='minute')m=+q.value;else if(q.type==='second')s=+q.value}return h*60+m+s/60}
+const PTD=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
+function ptDay(ms){const p=PTD.formatToParts(new Date(ms));let y=0,m=0,d=0;for(const q of p){if(q.type==='year')y=+q.value;else if(q.type==='month')m=+q.value;else if(q.type==='day')d=+q.value}return Math.round(Date.UTC(y,m-1,d)/864e5)}
+let tripDay=null;function ptRel(ms){const day=ptDay(ms);if(tripDay===null)tripDay=day;return ptMin(ms)+1440*(day-tripDay)}
 function drDist(){if(!live)return dist;if(live.off>5||live.hold)return live.d;const el=(Date.now()-live.t)/60000;if(el<=0)return live.d;if(live.mph)return clamp(live.d+live.mph*1.609*Math.min(el,720)/60,live.d,TOTAL);return clamp(distAtSched(live.tp+Math.min(el,720)-live.late),live.d,TOTAL)}
 let ptCache=0,ptAt=-1;function ptNow(){const n=Date.now();if(n-ptAt>5000){ptCache=ptMin(n);ptAt=n}return ptCache+(n-ptAt)/60000}
 
