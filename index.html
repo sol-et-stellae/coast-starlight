@@ -70,7 +70,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:8px;font-size:13px;color:var(--mute)}
 .legend i{display:inline-block;width:16px;height:4px;border-radius:3px;margin-left:4px}
 .legend i:first-child{margin-left:0}
-.lb{background:var(--beach)}.lp{background:var(--plain)}.lh{background:var(--hill)}
+.ld{background:repeating-linear-gradient(90deg,#704eb0 0 4px,transparent 4px 7px)}.lb{background:var(--beach)}.lp{background:var(--plain)}.lh{background:var(--hill)}
 .sim{margin-left:auto}
 .pill[hidden]{display:none}
 .live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2f9e5f;margin-right:7px;vertical-align:1px}
@@ -113,7 +113,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
     <button id="seatBtn" class="pill">Seat view</button>
     <button id="carBtn" class="pill">Lounge car</button>
   </div>
-  <div class="legend"><i class="lb"></i>Beach<i class="lp"></i>Plains<i class="lh"></i>Hills &amp; towns<span class="sim" id="liveTag">Simulated ride</span></div>
+  <div class="legend"><i class="lb"></i>Beach<i class="lp"></i>Plains<i class="lh"></i>Hills &amp; towns<i class="ld"></i>Weak signal<span class="sim" id="liveTag">Simulated ride</span></div>
 </section>
 <div id="loading"><div><b>Coast Starlight</b><span id="lmsg">Laying track…</span></div></div>
 </div>
@@ -410,6 +410,7 @@ function drawRoute(){const z=cam.z;ctx.lineJoin=ctx.lineCap='round';
   routePath(0,N-1);ctx.strokeStyle='#9d927f';ctx.lineWidth=rw*1.7;ctx.stroke();
   ctx.setLineDash([rw*.35,rw*.55]);ctx.lineCap='butt';ctx.strokeStyle='#6b5240';ctx.lineWidth=rw*1.45;ctx.stroke();ctx.setLineDash([]);
   ctx.strokeStyle='#d6d9de';ctx.lineWidth=rw*.95;ctx.stroke();ctx.strokeStyle='#8f8676';ctx.lineWidth=rw*.55;ctx.stroke();ctx.lineCap='round'}
+ for(const q of DEADR){const i0=clamp(Math.round(q.d0/STEP),0,N-1),i1=clamp(Math.round(q.d1/STEP),0,N-1);routePath(i0,i1);ctx.strokeStyle='rgba(112,78,176,.28)';ctx.lineWidth=Math.max(18/z,z<14?0:.06);ctx.stroke();ctx.setLineDash([6/z,5/z]);ctx.strokeStyle='rgba(112,78,176,.9)';ctx.lineWidth=2.2/z;ctx.lineCap='butt';ctx.stroke();ctx.setLineDash([]);ctx.lineCap='round'}
 }
 function render(){
  computeT();const z=cam.z,ps=propScale(),sD=ps*dpr;
@@ -464,6 +465,7 @@ function render(){
  if(live)label('Last ping',lpx,lpy-12*dpr,`600 ${12*dpr}px "Work Sans",system-ui,sans-serif`,'#1f6b40','rgba(255,250,238,.9)',.95);
  const lab=items.filter(i=>i.label).sort((a,b)=>a.label.p-b.label.p);
  for(const it of lab){const top=it.m.h*it.s*it.lift;label(it.label.n,it.sx,it.sy-top-6*dpr,`600 ${12*dpr}px "Pixelify Sans",system-ui,sans-serif`,'#2a2924','rgba(255,250,238,.88)',.92)}
+ for(const q of DEADR){const m=at((q.d0+q.d1)/2),x=T.a*m.x+T.c*m.y+T.e,y=T.b*m.x+T.d*m.y+T.f;label(q.t,x+22*dpr,y,`italic 600 ${12*dpr}px "Work Sans",system-ui,sans-serif`,'#4b2f86','rgba(255,250,238,.9)',.92)}
  for(const r of REGIONS){if(z<r[4]||z>r[5])continue;const p=P(r[1],r[2]),x=T.a*p[0]+T.c*p[1]+T.e,y=T.b*p[0]+T.d*p[1]+T.f,fade=clamp(Math.min((z-r[4])/(r[4]*.3+.3),(r[5]-z)/(r[5]*.25)),0,1);
   if(r[3])label(r[0],x,y,`italic 500 ${13*dpr}px "Work Sans",system-ui,sans-serif`,'#e6f4f8','rgba(20,70,110,.45)',.8*fade);else label(r[0],x,y,`500 ${12.5*dpr}px "Work Sans",system-ui,sans-serif`,'#5a4a2e','rgba(255,248,230,.65)',.75*fade)}
 }
@@ -495,7 +497,7 @@ function hud(){const i=clamp(Math.round(dist/STEP),0,N-1),k=RK[i];
  const nx=STOPS.find(s=>s.d>dist+.05);
  if(dist>=TOTAL-.05){$('#kind').textContent='Arrived';$('#place').textContent='Emeryville';$('#nLab').textContent='Then';$('#nName').textContent='San Francisco';$('#nDist').textContent='by bus'}
  else{const at0=STOPS.find(s=>Math.abs(s.d-dist)<.06);$('#kind').textContent=at0?'At the station':KLAB[k];$('#place').textContent=at0?at0.n:ZN[RN[i]];$('#nLab').textContent='Next stop';$('#nName').textContent=nx?nx.n:'';$('#nDist').textContent=nx?Math.max(1,Math.round((nx.d-dist)*.6214))+' mi':''}
- if(liveMode&&live&&live.hold)$('#kind').textContent='Stopped · holding';liveTag();if(!scrubbing){const v=Math.round(dist/TOTAL*1000);scrub.value=v}scrub.style.setProperty('--p',(dist/TOTAL*100)+'%')}
+ if(liveMode&&live&&live.hold)$('#kind').textContent='Stopped · holding';else{const dz=DEADR.find(q=>dist>=q.d0&&dist<=q.d1);if(dz)$('#kind').textContent=(dz.t.includes('spotty')?'Spotty signal likely':'Likely no signal')+' · estimating';}liveTag();if(!scrubbing){const v=Math.round(dist/TOTAL*1000);scrub.value=v}scrub.style.setProperty('--p',(dist/TOTAL*100)+'%')}
 const scrub=$('#scrub');
 const PLAY='<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor"/></svg>';
 function setPlay(){$('#play').innerHTML=playing?PAUSE:PLAY;$('#play').setAttribute('aria-label',playing?'Pause':'Play')}
@@ -555,6 +557,9 @@ async function initLive(){
  if(!c||typeof c.use!=='function')return;let db=null;try{db=await c.use('db')}catch(e){return}if(!db)return;
  try{db.doc('trip/live').onSnapshot(sn=>{if(sn.exists)applyLive(sn.data())},()=>{})}catch(e){}}
 /* trip clock: where you actually were, and when (from pings) */
+// Stretches where cell service is likely weak or missing (a guess from terrain and distance from Hwy 101, not carrier maps)
+const DEAD=[[35.30,-120.645,35.39,-120.61,'Cuesta Grade · spotty'],[35.75,-120.70,36.21,-121.13,'Likely no signal'],[36.905,-121.68,36.93,-121.585,'Pajaro Gap · spotty']];
+let DEADR=[];function buildDead(){DEADR=DEAD.map(z=>{const a=snap(z[0],z[1]).d,b=snap(z[2],z[3]).d;return{d0:Math.min(a,b),d1:Math.max(a,b),t:z[4]}})}
 let TL=[];
 function buildTL(){TL=[];if(!live)return;const pts=live.trail.filter(q=>isFinite(q[2])&&q[2]>0).map(q=>{const sn=snap(q[0],q[1]);return sn.off<5?{d:sn.d,m:ptMin(q[2]),t:q[2]}:null}).filter(Boolean).sort((a,b)=>a.t-b.t);
  for(const p of pts){if(TL.length&&p.d<=TL[TL.length-1].d+.05){TL[TL.length-1]={d:Math.max(TL[TL.length-1].d,p.d),m:p.m,t:p.t};continue}TL.push(p)}}
@@ -864,7 +869,7 @@ async function boot(){
   lmsg.textContent='Measuring the tide…';await pause();DL=chamfer(1);DO=chamfer(0);
   lmsg.textContent='Raising the mountains…';await pause();buildGrid();
   lmsg.textContent='Painting the fields…';await pause();buildTexture();
-  lmsg.textContent='Coupling the cars…';await pause();placeStops();classify();buildSprites();buildSched();buildCars();TUNS=TUNNEL_LL.map(a=>{const d0=snap(a[0],a[1]).d,d1=snap(a[2],a[3]).d;return[Math.min(d0,d1),Math.max(d0,d1)]});
+  lmsg.textContent='Coupling the cars…';await pause();placeStops();classify();buildSprites();buildSched();buildCars();buildDead();TUNS=TUNNEL_LL.map(a=>{const d0=snap(a[0],a[1]).d,d1=snap(a[2],a[3]).d;return[Math.min(d0,d1),Math.max(d0,d1)]});
   for(let i=0;i<10;i++)clouds.push({x:h2(i,1)*WKM,y:h2(i,2)*HKM,r:10+h2(i,3)*16});
   $('#ticks').innerHTML=STOPS.map(s=>`<i style="left:${(s.d/TOTAL*100).toFixed(2)}%"></i>`).join('');
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)playing=false;
