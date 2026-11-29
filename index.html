@@ -535,6 +535,7 @@ function snap(lat,lon){const p=P(lat,lon);let bi=0,bd=1e18;for(let i=0;i<N;i++){
 function liveTag(){const el=$('#liveTag');if(!live){el.textContent='Simulated ride';return}
  const mins=Math.max(0,Math.round((Date.now()-live.t)/60000)),ago=mins<1?'just now':mins<60?mins+' min ago':mins<1440?Math.round(mins/60)+' hr ago':Math.round(mins/1440)+' d ago';
  const tm=new Date(live.t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ if(!liveMode&&TL.length){const z=TL[TL.length-1];el.textContent=(dist<=z.d+.05?'Replay · you passed here around ':'Preview · you’d reach here around ')+fmtMin(tripMin(dist));return}
  if(live.hold){el.textContent=(liveMode?'':'Simulating · ')+(live.note||'Delayed')+' · holding since '+tm+' ('+ago+')';return}
  const est=liveMode&&live.off<=5&&mins>=2&&dist>live.d+.05;el.textContent=(liveMode?(est?(live.mph?'Live estimate at ~'+Math.round(live.mph)+' mph · last ping ':'Live estimate · last ping '):'Live · pinged '):'Simulating · last ping ')+tm+' ('+ago+')'+(liveOff>8?' · '+Math.round(liveOff*.6214)+' mi from the line':'')}
 function setLiveMode(v){liveMode=!!(v&&live);$('#liveBtn').classList.toggle('on',liveMode);$('#liveBtn').setAttribute('aria-pressed',liveMode);
@@ -542,8 +543,8 @@ function setLiveMode(v){liveMode=!!(v&&live);$('#liveBtn').classList.toggle('on'
 $('#liveBtn').onclick=()=>setLiveMode(!liveMode);
 let liveFirst=true;
 function applyLive(d){if(!d)return;const lat=+d.lat,lon=+d.lon,t=+d.t;if(!isFinite(lat)||!isFinite(lon))return;
- const trail=Array.isArray(d.trail)?d.trail.filter(q=>Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1])).slice(-300).map(q=>[+q[0],+q[1]]):[];
- const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};const sn0=snap(lat,lon);liveOff=sn0.off;live.d=sn0.d;live.off=sn0.off;live.hold=d.hold===true;live.mph=typeof d.mph==='number'&&d.mph>0&&d.mph<130?d.mph:0;live.note=typeof d.note==='string'?d.note.slice(0,60):'';live.tp=ptMin(live.t);live.late=Math.max(0,live.tp-schedAt(live.d));$('#liveBtn').hidden=false;
+ const trail=Array.isArray(d.trail)?d.trail.filter(q=>Array.isArray(q)&&isFinite(+q[0])&&isFinite(+q[1])).slice(-300).map(q=>[+q[0],+q[1],+q[2]]):[];
+ const prevT=live&&live.t;live={lat,lon,t:isFinite(t)?t:Date.now(),trail};const sn0=snap(lat,lon);liveOff=sn0.off;live.d=sn0.d;live.off=sn0.off;live.hold=d.hold===true;live.mph=typeof d.mph==='number'&&d.mph>0&&d.mph<130?d.mph:0;live.note=typeof d.note==='string'?d.note.slice(0,60):'';live.tp=ptMin(live.t);buildTL();live.late=Math.max(0,live.tp-schedAt(live.d));$('#liveBtn').hidden=false;
  if(liveFirst||liveMode||prevT!==live.t)setLiveMode(true);liveFirst=false;liveTag()}
 // On GitHub Pages: poll live.json through the GitHub API (no CDN cache), falling back to the site copy.
 const LIVE_URLS=['https://api.github.com/repos/sol-et-stellae/coast-starlight/contents/live.json?ref=main','live.json'];
@@ -553,6 +554,15 @@ async function initLive(){
  let c=null;for(let i=0;i<60&&!(c=window.claude);i++)await new Promise(r=>setTimeout(r,100));
  if(!c||typeof c.use!=='function')return;let db=null;try{db=await c.use('db')}catch(e){return}if(!db)return;
  try{db.doc('trip/live').onSnapshot(sn=>{if(sn.exists)applyLive(sn.data())},()=>{})}catch(e){}}
+/* trip clock: where you actually were, and when (from pings) */
+let TL=[];
+function buildTL(){TL=[];if(!live)return;const pts=live.trail.filter(q=>isFinite(q[2])&&q[2]>0).map(q=>{const sn=snap(q[0],q[1]);return sn.off<5?{d:sn.d,m:ptMin(q[2]),t:q[2]}:null}).filter(Boolean).sort((a,b)=>a.t-b.t);
+ for(const p of pts){if(TL.length&&p.d<=TL[TL.length-1].d+.05){TL[TL.length-1]={d:Math.max(TL[TL.length-1].d,p.d),m:p.m,t:p.t};continue}TL.push(p)}}
+function tripMin(d){if(!TL.length)return schedAt(d);const a=TL[0],z=TL[TL.length-1];
+ if(d<=a.d)return a.m-(schedAt(a.d)-schedAt(d));
+ if(d>=z.d){if(live&&live.hold)return z.m;if(live&&live.mph)return z.m+(d-z.d)/(live.mph*1.609)*60;return z.m+(schedAt(d)-schedAt(z.d))}
+ for(let i=0;i<TL.length-1;i++){const p=TL[i],q=TL[i+1];if(d<=q.d)return p.m+(q.m-p.m)*(d-p.d)/((q.d-p.d)||1)}return z.m}
+const fmtMin=m=>{m=((Math.round(m)%1440)+1440)%1440;const h=Math.floor(m/60),mm=m%60;return(h%12||12)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM')};
 /* ---------- external hook ---------- */
 window.coastStarlight={look(y,p){yawTo=clamp(+y||0,-2.5,2.5);if(p!==undefined)pitch=clamp(+p,-.75,.55)},setPosition(lat,lon){const p=P(lat,lon);let bi=0,bd=1e18;for(let i=0;i<N;i++){const d=(RX[i]-p[0])**2+(RY[i]-p[1])**2;if(d<bd){bd=d;bi=i}}dist=rdAt(bi);playing=false;setPlay();hud();return{km:dist,offRouteKm:Math.sqrt(bd)}}};
 
@@ -768,7 +778,7 @@ function renderSeat(dt){
  pitchD=pitch-1.05*k;eZ=BASEZ+.85*k;
  Fp=Math.max(Wd*.5,Hd*.36);cxp=Wd/2;cyp=Hd*.46;cY=Math.cos(yaw);sY=Math.sin(yaw);cP=Math.cos(pitchD);sP=Math.sin(pitchD);
  const tp=at(dist),t0=ti(tp.x,tp.y);let hT=ELEV[gi(tp.x,tp.y)]*1300;const doc=DO[t0]/12;docT=doc;if(doc<1.5)hT=rockyLon(LON0+tp.x/KX)?20:Math.min(hT,6+doc*25);hTs=hTs<0?hT:hTs+(hT-hTs)*Math.min(1,dt*.8);
- skyNow=skyAt(liveMode&&live?ptNow():schedAt(dist));const tun=TUNS.some(t=>dist>=t[0]&&dist<=t[1]);LIT=tun?1:skyNow.lit;
+ skyNow=skyAt(liveMode&&live?ptNow():tripMin(dist));const tun=TUNS.some(t=>dist>=t[0]&&dist<=t[1]);LIT=tun?1:skyNow.lit;
  drawOutside(tp,skyNow,tun);
  if(tun){LIT=1;for(let q=Math.ceil((dist-.01)/.03);q<=Math.floor((dist+.3)/.03);q++){for(const yy of [-2.4,2.4]){const B=scr((q*.03-dist)*1000,yy,.3);if(!B)continue;const r=Math.max(1.5,B[2]*.25);sg.fillStyle='rgba(255,210,120,.95)';sg.beginPath();sg.arc(B[0],B[1],r,0,TAU);sg.fill()}}}
  else{
